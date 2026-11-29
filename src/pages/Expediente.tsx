@@ -135,7 +135,6 @@ export default function Expediente() {
   const current = loaded?.key === loadKey ? loaded : null  // null = loading
 
   const titleStyle = { '--title-chars': 11 } as CSSProperties  // "expediente."
-  const ready = current?.kind === 'ready' ? current : null
 
   let content: ReactNode
   if (!canRead) {
@@ -186,11 +185,6 @@ export default function Expediente() {
           <h1 className={board.pageTitle} style={titleStyle}>
             Expediente<span aria-hidden="true">.</span>
           </h1>
-          {ready && (
-            <p className={styles.cvTop}>
-              <Link className={styles.cvBtn} to={CV_PATH}>{CV_LABEL}</Link>
-            </p>
-          )}
         </div>
         {content}
       </main>
