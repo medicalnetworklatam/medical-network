@@ -7,22 +7,22 @@ import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './AreaLayout.module.css'
 
 /** Which page is open, so the column can mark it */
-export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'comunidad' | 'chat' | 'contacto'
-  /* no row of its own: opened from Mi expediente, so nothing is marked */
-  | 'curriculum'
+export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'curriculum' | 'chat' | 'contacto'
+  /* hidden for now (30 Nov 2026): no row, and /comunidad goes to /novedades */
+  | 'comunidad'
 
 /** The client area's frame, shared by Novedades, Mi expediente, Mis
-    documentos, Comunidad, Chat and Contacto: the dark column on the left
+    documentos, Mi currículum, Chat and Contacto: the dark column on the left
     (on a phone, a bar with "Menú"),
     the page's own content on the right, and on a phone a floating link to
     the chat.
 
     Column order (DECISIONS.md, 18 Nov 2026, afternoon; Contacto added by
     Ivan on 20 Nov 2026, Mi expediente on 21 Nov 2026, Mis documentos on
-    21 Nov 2026, night): Mi perfil, Novedades, Mi expediente, Mis
-    documentos, Comunidad MNL, Chat de <Bundesland>, Administración (admins
-    only), Calendario, Contacto, Cerrar sesión. The current page is
-    marked. */
+    21 Nov 2026, night; Mi currículum added and Comunidad MNL hidden on
+    30 Nov 2026): Mi perfil, Novedades, Mi expediente, Mis documentos, Mi
+    currículum, Chat de <Bundesland>, Administración (admins only),
+    Calendario, Contacto, Cerrar sesión. The current page is marked. */
 export default function AreaLayout({ current, children }: { current: AreaPage; children: ReactNode }) {
   const { profile } = useProfile()
   const firstName = profile?.first_name?.trim().split(/\s+/)[0] ?? ''
@@ -77,7 +77,9 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
           {row('novedades', '/novedades', 'Novedades')}
           {row('expediente', '/expediente', 'Mi expediente')}
           {row('documentos', '/documentos', 'Mis documentos')}
-          {row('comunidad', '/comunidad', 'Comunidad MNL')}
+          {/* Shown to the same people as Mis documentos: everyone; free
+              accounts get the page's own message */}
+          {row('curriculum', '/curriculum', 'Mi currículum')}
           {row('chat', '/chat', chatLabel)}
 
           {/* Admins only. Hiding the link is not the protection: the admin
