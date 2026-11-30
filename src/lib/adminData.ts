@@ -132,10 +132,12 @@ export function documentCountText(count: number): string {
   return count === 1 ? '1 documento' : `${count} documentos`
 }
 
-/** "Sin archivos", "1 foto", "3 fotos · 1 PDF", "2 PDF" (a news post's files) */
-export function newsFilesText(photos: number, pdfs: number): string {
+/** "Sin archivos", "1 foto", "3 fotos · 1 PDF", "2 PDF", "1 vídeo",
+    "2 fotos · 1 vídeo · 1 PDF" (a news post's files) */
+export function newsFilesText(photos: number, pdfs: number, videos: number = 0): string {
   const parts: string[] = []
   if (photos > 0) parts.push(photos === 1 ? '1 foto' : `${photos} fotos`)
+  if (videos > 0) parts.push(videos === 1 ? '1 vídeo' : `${videos} vídeos`)
   if (pdfs > 0) parts.push(`${pdfs} PDF`)
   return parts.length ? parts.join(' · ') : 'Sin archivos'
 }

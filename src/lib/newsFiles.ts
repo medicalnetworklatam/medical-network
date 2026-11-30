@@ -1,11 +1,15 @@
-/* Photos and PDFs attached to Novedades posts (migration 5): the rules the
-   admin form and the Novedades page share.
+/* Photos, PDFs and videos attached to Novedades posts (migrations 5 and
+   9): the rules the admin form and the Novedades page share.
 
    The files live in the private storage bucket "news-files", at
    "<post id>/<random uuid>.<jpg|png|webp|pdf>". The uploaded file's own
    name is never part of that path; it is kept as plain text in
    news_attachments.file_name. Who may read a file is decided by the
    database (migrations 5 and 6), never by this code.
+
+   Videos (migration 9) live in their own private bucket, "news-videos",
+   at "<post id>/<random uuid>.<mp4|mov>". They are uploaded as they are
+   (never re-saved), at most 50 MB.
 
    Each photo also gets a small copy (about 480 px, JPEG, migration 6) at
    "<post id>/<another random uuid>.jpg", made in the browser when the
@@ -20,10 +24,14 @@
 import { dataErrorMessage, NO_CONNECTION } from './dataErrors.ts'
 
 export const BUCKET = 'news-files'
+/** Videos have their own bucket (migration 9) */
+export const VIDEO_BUCKET = 'news-videos'
 /** At most this many files per post (checked by the admin form) */
 export const MAX_FILES = 10
 /** The bucket's limit: 10 MB per file */
 export const MAX_BYTES = 10 * 1024 * 1024
+/** The video bucket's limit: 50 MB per file */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024
 /** Photos are shrunk so their longest side is at most this many pixels */
 export const MAX_SIDE = 2000
 /** news_attachments.file_name and .description: at most 200 characters */
@@ -35,7 +43,7 @@ export const THUMB_SIDE = 480
 /** A photo's small copy: JPEG quality (0 to 1) */
 export const THUMB_QUALITY = 0.8
 
-export type FileKind = 'image' | 'pdf'
+export type FileKind = 'image' | 'pdf' | 'video'
 
 /** One row of news_attachments. file_name and description are plain text. */
 export interface Attachment {
@@ -44,7 +52,7 @@ export interface Attachment {
   kind: FileKind
   path: string
   file_name: string
-  /** Photos only, optional: the alt text */
+  /** Photos only, optional: the alt text (always null for PDFs and videos) */
   description: string | null
   /** Photos only: the small copy's path (migration 6). null for PDFs and
       for photos uploaded before migration 6. */
@@ -54,15 +62,22 @@ export interface Attachment {
 }
 export const ATTACHMENT_COLUMNS = 'id, post_id, kind, path, file_name, description, thumb_path, sort_order, created_at'
 
-/** The four file types the bucket takes, with their kind and ending */
+/** The six file types the two buckets take, with their kind and ending:
+    photos and PDFs in news-files, videos in news-videos */
 const TYPES: Record<string, { kind: FileKind; ext: string }> = {
   'image/jpeg': { kind: 'image', ext: 'jpg' },
   'image/png': { kind: 'image', ext: 'png' },
   'image/webp': { kind: 'image', ext: 'webp' },
   'application/pdf': { kind: 'pdf', ext: 'pdf' },
+  'video/mp4': { kind: 'video', ext: 'mp4' },
+  'video/quicktime': { kind: 'video', ext: 'mov' },
 }
-/** For the file picker: only offer these types */
-export const ACCEPT = Object.keys(TYPES).join(',')
+/** Videos by their name's ending, for a browser that gives no file type
+    (some do for .mov on Windows) */
+const VIDEO_ENDINGS: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime' }
+/** For the file picker: only offer these types (and the two video endings,
+    so a .mov without a type can still be chosen) */
+export const ACCEPT = [...Object.keys(TYPES), '.mp4', '.mov'].join(',')
 
 /** The kind and ending of an accepted file type, or null for any other
     type (SVG, HTML, HEIC, Word…) */
@@ -70,7 +85,31 @@ export function typeOf(mime: string): { kind: FileKind; ext: string } | null {
   return Object.hasOwn(TYPES, mime) ? TYPES[mime] : null
 }
 
-export const WRONG_TYPE = 'Solo se pueden subir fotos (JPG, PNG o WebP) y archivos PDF.'
+/** A chosen file's kind, ending and the type to upload it with. Its own
+    type decides; only when the browser gives none, a name ending in .mp4
+    or .mov makes it a video ("video/mp4" or "video/quicktime", sent
+    explicitly so the bucket's type check accepts it). null when it can't
+    be uploaded. */
+export function fileTypeOf(file: { type: string; name: string }): { kind: FileKind; ext: string; contentType: string } | null {
+  const known = typeOf(file.type)
+  if (known) return { ...known, contentType: file.type }
+  if (file.type !== '') return null
+  const ending = /\.([a-z0-9]+)$/i.exec(file.name.trim())?.[1].toLowerCase() ?? ''
+  return Object.hasOwn(VIDEO_ENDINGS, ending)
+    ? { kind: 'video', ext: ending, contentType: VIDEO_ENDINGS[ending] }
+    : null
+}
+
+/** The bucket a file of this kind lives in */
+export function bucketOf(kind: FileKind): string {
+  return kind === 'video' ? VIDEO_BUCKET : BUCKET
+}
+
+export const WRONG_TYPE = 'Solo se pueden subir fotos (JPG, PNG o WebP), archivos PDF y vídeos (MP4 o MOV).'
+/** The storage service's "wrong type" message when no kind is given (Mis
+    documentos uses it too, so it stays as it was) */
+const OLD_WRONG_TYPE = 'Solo se pueden subir fotos (JPG, PNG o WebP) y archivos PDF.'
+export const VIDEO_TOO_BIG = 'El vídeo pesa más de 50 MB. Reduce su tamaño y vuelve a intentarlo.'
 export const HEIC =
   'Las fotos HEIC no se pueden subir. Elige la foto desde la fototeca del iPhone o iPad ' +
   '(Safari la entrega como JPG) o guárdala antes como JPG.'
@@ -84,7 +123,7 @@ export const PHOTO_UNREADABLE = 'No se pudo leer esta foto. Prueba con otra o gu
 /** Spanish message when a chosen file's type can't be uploaded, or ''
     when it can */
 export function fileTypeError(file: { type: string; name: string }): string {
-  if (typeOf(file.type)) return ''
+  if (fileTypeOf(file)) return ''
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name) ? HEIC : WRONG_TYPE
 }
 
@@ -138,7 +177,8 @@ export function thumbPath(postId: string, uuid: string = crypto.randomUUID()): s
 }
 
 /** The files to delete from storage when a file is removed: the file, and
-    a photo's small copy when it has one (never an empty entry) */
+    a photo's small copy when it has one (never an empty entry). Both are
+    in the bucket of the file's kind (bucketOf). */
 export function storagePaths(file: Pick<Attachment, 'path' | 'thumb_path'>): string[] {
   return file.thumb_path ? [file.path, file.thumb_path] : [file.path]
 }
@@ -149,12 +189,14 @@ export function storagePaths(file: Pick<Attachment, 'path' | 'thumb_path'>): str
     - thumb: a photo's small copy (path in storage)
     - photo: a photo without a small copy (uploaded before migration 6)
     - pdf: a PDF
+    - video: a video
     - count: the black tile with a number (3 files: "3"; more than 4: the
       total number of files) */
 export type Tile =
   | { kind: 'thumb'; path: string }
   | { kind: 'photo' }
   | { kind: 'pdf' }
+  | { kind: 'video' }
   | { kind: 'count'; count: number }
 
 /** The tiles of a post's file area, for its files in their order. The
@@ -172,6 +214,7 @@ export type Tile =
 export function previewTiles(files: readonly Pick<Attachment, 'kind' | 'thumb_path'>[]): Tile[] {
   const fileTile = (file: Pick<Attachment, 'kind' | 'thumb_path'>): Tile =>
     file.kind === 'pdf' ? { kind: 'pdf' }
+      : file.kind === 'video' ? { kind: 'video' }
       : file.thumb_path ? { kind: 'thumb', path: file.thumb_path }
         : { kind: 'photo' }
   if (files.length === 3 || files.length > 4) {
@@ -181,16 +224,18 @@ export function previewTiles(files: readonly Pick<Attachment, 'kind' | 'thumb_pa
 }
 
 /** How many files a post has, in words: "3 fotos y 1 PDF", "1 foto",
-    "2 PDF". '' when there are no files. ("PDF" stays the same in the
-    plural.) Shown on phones in a box above the post's tag, instead of the
-    file area. */
+    "2 PDF", "1 vídeo", "2 fotos, 1 vídeo y 1 PDF". '' when there are no
+    files. ("PDF" stays the same in the plural.) Shown on phones in a box
+    above the post's tag, instead of the file area. */
 export function filesCount(files: readonly Pick<Attachment, 'kind'>[]): string {
   const photos = files.filter((f) => f.kind === 'image').length
-  const pdfs = files.length - photos
+  const videos = files.filter((f) => f.kind === 'video').length
+  const pdfs = files.filter((f) => f.kind === 'pdf').length
   const parts: string[] = []
   if (photos > 0) parts.push(photos + (photos === 1 ? ' foto' : ' fotos'))
+  if (videos > 0) parts.push(videos + (videos === 1 ? ' vídeo' : ' vídeos'))
   if (pdfs > 0) parts.push(pdfs + ' PDF')
-  return parts.join(' y ')
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' y ' + parts[parts.length - 1] : parts.join('')
 }
 
 /** What screen readers hear instead of the tiles: "Archivos: 3 fotos y
@@ -205,6 +250,11 @@ export function filesSummary(files: readonly Pick<Attachment, 'kind'>[]): string
     Never empty. */
 export function altText(description: string | null, title: string): string {
   return description?.trim() || 'Foto de la novedad «' + title + '»'
+}
+
+/** A video's accessible name: "Vídeo de la novedad «title»" */
+export function videoLabel(title: string): string {
+  return 'Vídeo de la novedad «' + title + '»'
 }
 
 /** A post's files in their order: by sort_order, then oldest first */
@@ -239,12 +289,15 @@ export function orderChanges(list: readonly Pick<Attachment, 'id' | 'sort_order'
 
 /** Spanish message when the storage service refuses an upload or a removal.
     Its errors carry the HTTP status ("413" = too big, "415" = wrong type,
-    "403" = not allowed); a failed connection has none. */
-export function storageErrorMessage(error: unknown): string {
+    "403" = not allowed); a failed connection has none. The Novedades admin
+    page passes the file's kind, so a video gets the 50 MB message and the
+    type message names videos; without a kind (Mis documentos) the
+    messages stay as they were. */
+export function storageErrorMessage(error: unknown, kind?: FileKind): string {
   const e = (error ?? {}) as { name?: string; status?: number; statusCode?: string }
   const codes = [String(e.status ?? ''), String(e.statusCode ?? '')]
-  if (codes.includes('413')) return 'El archivo pesa más de 10 MB.'
-  if (codes.includes('415')) return WRONG_TYPE
+  if (codes.includes('413')) return kind === 'video' ? 'El vídeo pesa más de 50 MB.' : 'El archivo pesa más de 10 MB.'
+  if (codes.includes('415')) return kind ? WRONG_TYPE : OLD_WRONG_TYPE
   if (codes.includes('401') || codes.includes('403')) {
     return 'No se permitió. Puede que tu sesión haya caducado: vuelve a iniciar sesión.'
   }
@@ -258,12 +311,15 @@ export interface Prepared {
   kind: FileKind
   ext: string
   contentType: string
-  /** Photos only: the small copy (JPEG). null for PDFs. */
+  /** Photos only: the small copy (JPEG). null for PDFs and videos. */
   thumb: Blob | null
 }
 
 /** Checks a chosen file and gets it ready to upload (browser only).
     - PDFs: at most 10 MB, and must really start like a PDF.
+    - Videos (MP4, MOV): at most 50 MB, uploaded as they are. They can't
+      be re-saved in the browser, so they keep their hidden data (the
+      admin page says so).
     - Photos: drawn again on a canvas (the browser's drawing area), at most
       2000 px on the longest side, and saved as a new file of the same type.
       The new file has none of the original's hidden data (EXIF), such as
@@ -275,8 +331,13 @@ export interface Prepared {
       small copy (the photo itself keeps its transparency).
     - Anything else is refused. */
 export async function prepareFile(file: File): Promise<{ ok: true; file: Prepared } | { ok: false; error: string }> {
-  const type = typeOf(file.type)
+  const type = fileTypeOf(file)
   if (!type) return { ok: false, error: fileTypeError(file) }
+
+  if (type.kind === 'video') {
+    if (file.size > MAX_VIDEO_BYTES) return { ok: false, error: VIDEO_TOO_BIG }
+    return { ok: true, file: { blob: file, kind: 'video', ext: type.ext, contentType: type.contentType, thumb: null } }
+  }
 
   if (type.kind === 'pdf') {
     if (file.size > MAX_BYTES) return { ok: false, error: PDF_TOO_BIG }

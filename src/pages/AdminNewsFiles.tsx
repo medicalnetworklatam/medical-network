@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage, NOT_ALLOWED } from '../lib/dataErrors.ts'
 import {
-  altText, fileTypeError, filePath, moveItem, nextSortOrder, orderChanges, prepareFile, shortName,
-  sortAttachments, storageErrorMessage, storagePaths, thumbPath, typeOf,
-  ACCEPT, ATTACHMENT_COLUMNS, BUCKET, MAX_FILES, MAX_NAME, type Attachment,
+  altText, bucketOf, fileTypeError, fileTypeOf, filePath, moveItem, nextSortOrder, orderChanges, prepareFile,
+  shortName, sortAttachments, storageErrorMessage, storagePaths, thumbPath,
+  ACCEPT, ATTACHMENT_COLUMNS, BUCKET, MAX_FILES, MAX_NAME, MAX_VIDEO_BYTES, VIDEO_TOO_BIG, type Attachment, type FileKind,
 } from '../lib/newsFiles.ts'
 import styles from './Admin.module.css'
 
@@ -22,21 +22,37 @@ type Busy = null | 'upload' | 'order' | 'remove'
 /** After a change, which button gets the keyboard focus back */
 type FocusTarget = { id: string; button: 'up' | 'down' | 'remove' } | { heading: true }
 
+/** The Spanish word for a file's kind, in the list */
+const KIND_TAG: Record<FileKind, string> = { image: 'Foto', pdf: 'PDF', video: 'Vídeo' }
+
+/** What a chosen file can't be, in Spanish: a type the buckets don't take,
+    or a video over 50 MB (checked here, before anything is sent). '' when
+    it can be uploaded. */
+function chosenFileError(file: File): string {
+  const typeError = fileTypeError(file)
+  if (typeError) return typeError
+  return fileTypeOf(file)?.kind === 'video' && file.size > MAX_VIDEO_BYTES ? VIDEO_TOO_BIG : ''
+}
+
 /** "Fotos y PDF" in the admin news form, for a post that is already saved
-    (it needs the post's id). Files are saved at once, without "Guardar
-    cambios":
+    (it needs the post's id). Photos and PDFs go to the bucket news-files,
+    videos (MP4, MOV, migration 9) to news-videos. Files are saved at once,
+    without "Guardar cambios":
     - add: the file is checked and, for photos, shrunk and re-saved in the
       browser (newsFiles.ts), uploaded to "<post id>/<uuid>.<ending>", then
       its news_attachments row is added. A photo also gets a small copy
       (480 px JPEG, migration 6), made in the same step and uploaded right
       after the photo; the admin sees no extra step. Order: photo, small
       copy, row. If the small copy can't be uploaded, the photo is removed
-      again; if the row can't be saved, both files are removed again.
+      again; if the row can't be saved, both files are removed again. A
+      video is checked against the 50 MB limit as soon as it is chosen,
+      then uploaded as it is, then its row is added.
     - order: "Arriba" / "Abajo" swap two files
     - remove: asks first, then deletes the row, then the file (and a
       photo's small copy). If only the files can't be deleted, clients
       still can't see them (they have no row).
-    At most 10 files per post. Names and descriptions are plain text. */
+    At most 10 files per post, videos included. Names and descriptions are
+    plain text; the uploaded file's own name is never part of the path. */
 export default function AdminNewsFiles({ postId, postTitle, disabled }: {
   postId: string
   postTitle: string
@@ -107,7 +123,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
   }, [busy, items, confirmId])
 
   const waiting = busy !== null || disabled || !supabase
-  const isPhoto = file ? typeOf(file.type)?.kind === 'image' : false
+  const isPhoto = file ? fileTypeOf(file)?.kind === 'image' : false
 
   function setFocus(target: FocusTarget) {
     focusTarget.current = target
@@ -122,7 +138,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
   function chooseFile(chosen: File | null) {
     setFile(chosen)
     setStatus('')
-    setError(chosen ? fileTypeError(chosen) : '')
+    setError(chosen ? chosenFileError(chosen) : '')
   }
 
   /* ---------- Add a file ---------- */
@@ -131,7 +147,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
     if (waiting || !supabase || !items) return
     const db = supabase
     if (!file) {
-      setError('Elige una foto o un PDF.')
+      setError('Elige una foto, un PDF o un vídeo.')
       fileRef.current?.focus()
       return
     }
@@ -147,13 +163,17 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       if (!prepared.ok) { fail(prepared.error); return }
       const ready = prepared.file
       const path = filePath(postId, ready.ext)
+      // Photos and PDFs: news-files; videos: news-videos
+      const bucket = bucketOf(ready.kind)
 
-      const upload = await db.storage.from(BUCKET).upload(path, ready.blob, {
+      // contentType is always sent: for a video the browser gave no type
+      // for, it comes from the name's ending (fileTypeOf in newsFiles.ts)
+      const upload = await db.storage.from(bucket).upload(path, ready.blob, {
         contentType: ready.contentType,
         upsert: false,
         cacheControl: '3600',
       })
-      if (upload.error) { fail(storageErrorMessage(upload.error)); return }
+      if (upload.error) { fail(storageErrorMessage(upload.error, ready.kind)); return }
 
       // A photo's small copy, right after the photo. If it fails, stop and
       // remove the photo again, so no photo is left without its row.
@@ -177,7 +197,8 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
         post_id: postId,
         kind: ready.kind,
         path,
-        file_name: shortName(file.name, ready.kind === 'pdf' ? 'documento.pdf' : 'foto.' + ready.ext),
+        file_name: shortName(file.name,
+          ready.kind === 'pdf' ? 'documento.pdf' : ready.kind === 'video' ? 'video.' + ready.ext : 'foto.' + ready.ext),
         description: ready.kind === 'image' ? description.trim() || null : null,
         thumb_path: thumb,
         sort_order: nextSortOrder(items),
@@ -187,7 +208,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       if (error || !data) {
         // No row: remove the file (and the small copy) again, so no file is
         // left without one
-        await db.storage.from(BUCKET).remove(uploaded).catch(() => undefined)
+        await db.storage.from(bucket).remove(uploaded).catch(() => undefined)
         fail(error ? rowErrorMessage(error) : 'No se guardó el archivo. Inténtalo de nuevo.')
         return
       }
@@ -196,9 +217,10 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       setFile(null)
       setDescription('')
       if (fileRef.current) fileRef.current.value = ''
-      setStatus((data.kind === 'pdf' ? 'PDF añadido: ' : 'Foto añadida: ') + data.file_name)
+      setStatus((data.kind === 'pdf' ? 'PDF añadido: ' : data.kind === 'video' ? 'Vídeo añadido: ' : 'Foto añadida: ')
+        + data.file_name)
     } catch (err) {
-      fail(storageErrorMessage(err))
+      fail(storageErrorMessage(err, fileTypeOf(file)?.kind))
     } finally {
       if (mounted.current) setBusy(null)
     }
@@ -257,7 +279,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       // The file, and a photo's small copy when it has one (a photo from
       // before migration 6 has none: then only the photo's path)
       const paths = storagePaths(item)
-      const removed = await db.storage.from(BUCKET).remove(paths).catch(() => null)
+      const removed = await db.storage.from(bucketOf(item.kind)).remove(paths).catch(() => null)
       if (!mounted.current) return
       setStatus(removed && !removed.error && removed.data?.length === paths.length
         ? 'Quitado: ' + item.file_name
@@ -292,6 +314,14 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
         <p className={styles.hint}>
           Se guardan al momento, sin pulsar «Guardar cambios». Fotos JPG, PNG o WebP: se reducen a
           2000 px y se les quitan los datos ocultos, como la ubicación. PDF de hasta 10 MB.
+          Vídeos MP4 o MOV de hasta 50 MB.
+        </p>
+        <p className={styles.hint}>
+          Los vídeos se suben tal cual: pueden llevar la ubicación del móvil.
+        </p>
+        <p className={styles.hint}>
+          Si grabas con un iPhone, elige «Más compatible» en Ajustes › Cámara › Formatos, o exporta el
+          vídeo a MP4: los vídeos en «Alta eficiencia» (HEVC) no se ven en todos los navegadores.
         </p>
 
         {items && (items.length >= MAX_FILES ? (
@@ -301,7 +331,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
         ) : (
           <form className={styles.form} onSubmit={onUpload} noValidate>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor="news-file">Añadir una foto o un PDF</label>
+              <label className={styles.label} htmlFor="news-file">Añadir una foto, un PDF o un vídeo</label>
               {/* The browser's own picker shows its words in the device's
                   language; this one is always in Spanish. The real picker is
                   still there (hidden, but reachable with Tab); the button is
@@ -361,14 +391,14 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
         {!items ? (
           !loadError && <p className={styles.note} role="status">Cargando archivos…</p>
         ) : items.length === 0 ? (
-          <p className={styles.note}>Esta novedad todavía no tiene fotos ni PDF.</p>
+          <p className={styles.note}>Esta novedad todavía no tiene fotos, PDF ni vídeos.</p>
         ) : (
           <ol className={styles.fileList}>
             {items.map((item, i) => (
               <li key={item.id} className={styles.fileItem} data-file={item.id}>
                 {/* Plain text only (never HTML) */}
                 <p className={styles.fileInfo}>
-                  <span className={styles.tag}>{item.kind === 'pdf' ? 'PDF' : 'Foto'}</span>{' '}
+                  <span className={styles.tag}>{KIND_TAG[item.kind]}</span>{' '}
                   <span className={styles.fileName}>{item.file_name}</span>
                 </p>
                 {item.kind === 'image' && (

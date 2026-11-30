@@ -1,0 +1,287 @@
+/* ------------------------------------------------------------------
+   The comments under a Novedades post (NewsComments.tsx, migration 9),
+   in their own compact look, like comments on a social network (Ivan,
+   30 Nov 2026): no card or border around each comment, a small initials
+   circle, the name, tag and date on one line, the text under it, and a
+   slim writing box that grows. Not the ruled-cell grid, and not
+   Comunidad's cards. Colours only from the tokens in redesign.css.
+
+   Rule for this file: the site loads every page's CSS at once, so
+   nothing here may target html, body, * or :root directly.
+------------------------------------------------------------------- */
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 44rem;
+}
+
+/* "Comentarios (3)", small */
+.heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.heading:focus { outline: none; }
+.heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- The comments ---------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The initials in a small circle (src/lib/initials.ts) */
+.avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  font: 700 11px / 1 var(--font);
+  letter-spacing: .02em;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Name, "Equipo MNL", date and "Eliminar" on one line (wrapping on a
+   narrow screen); as tall as the circle, so the name sits beside it */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 28px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.staff {
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.when {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+/* Plain text: keep its line breaks, and let very long words or web
+   addresses wrap instead of overflowing */
+.text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.text a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .15em;
+}
+.text a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* "Eliminar": small grey words. The button is still
+   44 px tall and wide for fingers; the negative margins keep that extra
+   room from pushing the line apart. */
+.text-btn {
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font: 700 13px / 1 var(--font-grotesk);
+  cursor: pointer;
+}
+.text-btn:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.text-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.text-btn:disabled { cursor: default; }
+
+/* "¿Eliminar este comentario?" small, inside the comment */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+.confirm-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.danger,
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font: 700 13px / 1 var(--font-grotesk);
+  cursor: pointer;
+}
+/* Alerta: the colour for "careful" (DECISIONS.md, 21 Nov 2026, late) */
+.danger {
+  border: 1px solid var(--alerta);
+  background: var(--alerta);
+  color: var(--on-alerta);
+}
+.danger:hover:not(:disabled) { border-color: var(--alerta-hover); background: var(--alerta-hover); }
+.cancel {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+.cancel:hover:not(:disabled) { background: var(--accent); color: var(--ink); }
+.danger:focus-visible,
+.cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.danger:disabled,
+.cancel:disabled { opacity: .7; cursor: default; }
+
+/* ---------- The writing box ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+/* Initials, the field, "Publicar": the circle and the button stay at the
+   bottom while the field grows */
+.form-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.form-row > .avatar { margin-bottom: 8px; }
+/* One line to start (44 px, a full tap target); NewsComments.tsx sets its
+   height as the text grows, up to about 4 lines, then it scrolls */
+.field {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-height: calc(4 * 1.4em + 22px);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: 16px / 1.4 var(--font-grotesk);
+  resize: none;
+  overflow-y: auto;
+}
+.field::placeholder {
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  opacity: 1;
+  /* one line, even in a narrow field */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+
+.publish {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--ink);
+  font: 700 14px / 1 var(--font-grotesk);
+  cursor: pointer;
+}
+.publish:hover:not(:disabled) { background: transparent; color: var(--accent); }
+.publish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.publish:disabled { opacity: .45; cursor: default; }
+
+/* "1850 / 2000", only from 1,800 characters on, under the field */
+.counter {
+  margin: 0;
+  padding-right: 4px;
+  text-align: right;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.counter.is-over {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---------- Notes and errors ---------- */
+.note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+/* Errors: a small inverted block (red means "Alerta", never an error) */
+.error {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Screen-reader message areas (aria-live) must always be there, but while
+   empty they shouldn't take any room */
+.live:empty { display: none; }
+
+@media (max-width: 700px) {
+  .comments { gap: 12px; }
+  /* a little more room for the field on a phone */
+  .form-row { gap: 8px; }
+  .publish { padding: 0 12px; }
+  /* the question on its own line, the two buttons side by side under it */
+  .confirm-text { flex-basis: 100%; }
+}

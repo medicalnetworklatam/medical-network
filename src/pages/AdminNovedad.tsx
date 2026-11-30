@@ -8,7 +8,7 @@ import { NEWS_STATUS_LABEL, newsFilesText, newsStatus, stateName } from '../lib/
 import styles from './Admin.module.css'
 
 type Files =
-  | { postId: string; ok: true; photos: number; pdfs: number }
+  | { postId: string; ok: true; photos: number; pdfs: number; videos: number }
   | { postId: string; ok: false; error: string }
 
 /** /admin/novedades/<id> (and any other address under it): the post's title
@@ -24,7 +24,7 @@ export default function AdminNovedad() {
 }
 
 function NewsHub({ postId, post }: NewsPage) {
-  /* Only the number of photos and of PDF: no file names, no signed links */
+  /* Only the number of photos, videos and PDF: no file names, no signed links */
   const [files, setFiles] = useState<Files | null>(null)
   useEffect(() => {
     if (!supabase) return
@@ -33,15 +33,15 @@ function NewsHub({ postId, post }: NewsPage) {
     async function load() {
       let next: Files
       try {
-        const count = async (kind: 'image' | 'pdf') => {
+        const count = async (kind: 'image' | 'pdf' | 'video') => {
           const { count, error } = await db.from('news_attachments')
             .select('id', { count: 'exact', head: true })
             .eq('post_id', postId).eq('kind', kind)
           if (error) throw error
           return count ?? 0
         }
-        const [photos, pdfs] = await Promise.all([count('image'), count('pdf')])
-        next = { postId, ok: true, photos, pdfs }
+        const [photos, pdfs, videos] = await Promise.all([count('image'), count('pdf'), count('video')])
+        next = { postId, ok: true, photos, pdfs, videos }
       } catch (err) {
         next = { postId, ok: false, error: dataErrorMessage(err) }
       }
@@ -80,7 +80,7 @@ function NewsHub({ postId, post }: NewsPage) {
           {
             to: `/admin/novedades/${postId}/archivos`,
             title: 'Fotos y PDF',
-            status: !current ? 'Cargando…' : current.ok ? newsFilesText(current.photos, current.pdfs) : undefined,
+            status: !current ? 'Cargando…' : current.ok ? newsFilesText(current.photos, current.pdfs, current.videos) : undefined,
           },
         ]}
       />

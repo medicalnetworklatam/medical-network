@@ -4,6 +4,8 @@
    a post's files and the Spanish upload errors. Since migration 6 also the
    photos' small copies (size and path), which files are deleted with a
    photo, and the tiles and screen-reader summary of the Novedades list.
+   Since migration 9 also videos (MP4, MOV): their types, their bucket,
+   their tile, how they are counted and their upload messages.
 
    Run with:  npm test
    It needs no database, no internet and no browser (shrinking the photo
@@ -13,9 +15,10 @@
    Node.js 22 runs this TypeScript file directly. */
 
 import {
-  altText, filePath, filesCount, filesSummary, fileTypeError, fitSize, looksLikePdf, moveItem, nextSortOrder, orderChanges,
-  previewTiles, shortName, sortAttachments, storageErrorMessage, storagePaths, thumbPath, thumbSize, typeOf,
-  HEIC, MAX_NAME, THUMB_SIDE, WRONG_TYPE,
+  altText, bucketOf, filePath, filesCount, filesSummary, fileTypeError, fileTypeOf, fitSize, looksLikePdf, moveItem,
+  nextSortOrder, orderChanges, previewTiles, shortName, sortAttachments, storageErrorMessage, storagePaths, thumbPath,
+  thumbSize, typeOf, videoLabel,
+  ACCEPT, HEIC, MAX_NAME, MAX_VIDEO_BYTES, THUMB_SIDE, WRONG_TYPE,
 } from '../src/lib/newsFiles.ts'
 import { NO_CONNECTION } from '../src/lib/dataErrors.ts'
 
@@ -45,6 +48,36 @@ check('HEIC by type', fileTypeError({ type: 'image/heic', name: 'IMG_0001.HEIC' 
 check('HEIC by name only', fileTypeError({ type: '', name: 'IMG_0001.heic' }), HEIC)
 check('HEIF', fileTypeError({ type: 'image/heif', name: 'x' }), HEIC)
 check('SVG message', fileTypeError({ type: 'image/svg+xml', name: 'logo.svg' }), WRONG_TYPE)
+
+/* ---------- Videos (migration 9) ---------- */
+check('MP4', typeOf('video/mp4'), { kind: 'video', ext: 'mp4' })
+check('MOV', typeOf('video/quicktime'), { kind: 'video', ext: 'mov' })
+check('WebM refused', typeOf('video/webm'), null)
+check('AVI refused', typeOf('video/x-msvideo'), null)
+check('MP4 with its type', fileTypeOf({ type: 'video/mp4', name: 'clase.mp4' }),
+  { kind: 'video', ext: 'mp4', contentType: 'video/mp4' })
+check('MOV with its type', fileTypeOf({ type: 'video/quicktime', name: 'IMG_0001.MOV' }),
+  { kind: 'video', ext: 'mov', contentType: 'video/quicktime' })
+check('MOV without a type: by its ending, type sent explicitly', fileTypeOf({ type: '', name: 'IMG_0001.MOV' }),
+  { kind: 'video', ext: 'mov', contentType: 'video/quicktime' })
+check('MP4 without a type: by its ending', fileTypeOf({ type: '', name: 'clase.mp4' }),
+  { kind: 'video', ext: 'mp4', contentType: 'video/mp4' })
+check('a photo is still a photo', fileTypeOf({ type: 'image/jpeg', name: 'a.jpg' }),
+  { kind: 'image', ext: 'jpg', contentType: 'image/jpeg' })
+check('no type, no video ending: refused', fileTypeOf({ type: '', name: 'clase.avi' }), null)
+check('no type, PDF ending: refused (a PDF must say it is one)', fileTypeOf({ type: '', name: 'a.pdf' }), null)
+check('a wrong type is not saved by its ending', fileTypeOf({ type: 'text/html', name: 'trampa.mp4' }), null)
+check('no type, no ending: refused', fileTypeOf({ type: '', name: 'video' }), null)
+check('accepted video: no message', fileTypeError({ type: '', name: 'IMG_0001.mov' }), '')
+check('WebM message', fileTypeError({ type: 'video/webm', name: 'a.webm' }), WRONG_TYPE)
+check('the picker offers the video endings too', ACCEPT.split(',').includes('.mov') && ACCEPT.split(',').includes('video/mp4'), true)
+check('videos go to news-videos', bucketOf('video'), 'news-videos')
+check('photos go to news-files', bucketOf('image'), 'news-files')
+check('PDFs go to news-files', bucketOf('pdf'), 'news-files')
+check('the video limit is 50 MB (52428800 bytes, like the bucket)', MAX_VIDEO_BYTES, 52428800)
+check('a video\'s name for screen readers', videoLabel('Webinar'), 'Vídeo de la novedad «Webinar»')
+check('a video path has no file name in it', /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.mov$/.test(filePath('11111111-1111-4111-8111-111111111111', 'mov')), true)
+check('removing a video deletes only the video', storagePaths({ path: 'p/v.mp4', thumb_path: null }), ['p/v.mp4'])
 
 /* ---------- Photo size: longest side at most 2000 px, never bigger ---------- */
 check('landscape photo', fitSize(4032, 3024), { width: 2000, height: 1500 })
@@ -112,7 +145,12 @@ const photo = (n: number) => ({ kind: 'image' as const, thumb_path: 't' + n + '.
 const oldPhoto = { kind: 'image' as const, thumb_path: null }
 const pdf = { kind: 'pdf' as const, thumb_path: null }
 const many = (n: number) => Array.from({ length: n }, (_, i) => photo(i + 1))
+const video = { kind: 'video' as const, thumb_path: null }
 check('no files: no tiles', previewTiles([]), [])
+check('1 video: a "Vídeo" tile', previewTiles([video]), [{ kind: 'video' }])
+check('a photo and a video', previewTiles([photo(1), video]), [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'video' }])
+check('5 files with a video: the first three, then "5"', previewTiles([video, pdf, photo(1), photo(2), photo(3)]),
+  [{ kind: 'video' }, { kind: 'pdf' }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 5 }])
 check('1 file: one tile (fills the square)', previewTiles([photo(1)]), [{ kind: 'thumb', path: 't1.jpg' }])
 check('1 old photo: a "Foto" tile', previewTiles([oldPhoto]), [{ kind: 'photo' }])
 check('1 PDF: a "PDF" tile', previewTiles([pdf]), [{ kind: 'pdf' }])
@@ -140,6 +178,12 @@ check('phone box: no files, no box', filesCount([]), '')
 check('phone box: 1 foto', filesCount([photo(1)]), '1 foto')
 check('phone box: 3 fotos y 1 PDF', filesCount([photo(1), pdf, photo(2), oldPhoto]), '3 fotos y 1 PDF')
 check('phone box: 2 PDF', filesCount([pdf, pdf]), '2 PDF')
+check('phone box: 1 vídeo', filesCount([video]), '1 vídeo')
+check('phone box: 2 vídeos', filesCount([video, video]), '2 vídeos')
+check('phone box: 1 foto y 1 vídeo', filesCount([video, photo(1)]), '1 foto y 1 vídeo')
+check('phone box: 3 fotos, 1 vídeo y 1 PDF', filesCount([photo(1), pdf, video, photo(2), oldPhoto]), '3 fotos, 1 vídeo y 1 PDF')
+check('phone box: 2 vídeos y 2 PDF', filesCount([pdf, video, pdf, video]), '2 vídeos y 2 PDF')
+check('screen readers: a video', filesSummary([video, pdf]), 'Archivos: 1 vídeo y 1 PDF')
 check('1 foto', filesSummary([photo(1)]), 'Archivos: 1 foto')
 check('2 fotos', filesSummary([photo(1), oldPhoto]), 'Archivos: 2 fotos')
 check('1 PDF', filesSummary([pdf]), 'Archivos: 1 PDF')
@@ -182,7 +226,11 @@ check('nothing to save when nothing moved', orderChanges(list), [])
 /* ---------- Spanish upload errors ---------- */
 check('too big (status in the body)', storageErrorMessage({ status: 400, statusCode: '413' }), 'El archivo pesa más de 10 MB.')
 check('too big (HTTP status)', storageErrorMessage({ status: 413 }), 'El archivo pesa más de 10 MB.')
-check('wrong type', storageErrorMessage({ status: 400, statusCode: '415' }), WRONG_TYPE)
+check('wrong type, no kind (Mis documentos): the message as before',
+  storageErrorMessage({ status: 400, statusCode: '415' }), 'Solo se pueden subir fotos (JPG, PNG o WebP) y archivos PDF.')
+check('wrong type in Novedades: names videos too', storageErrorMessage({ status: 400, statusCode: '415' }, 'video'), WRONG_TYPE)
+check('too big video', storageErrorMessage({ status: 413 }, 'video'), 'El vídeo pesa más de 50 MB.')
+check('too big photo (with its kind)', storageErrorMessage({ status: 413 }, 'image'), 'El archivo pesa más de 10 MB.')
 check('not allowed', storageErrorMessage({ status: 400, statusCode: '403' }).startsWith('No se permitió.'), true)
 check('no connection', storageErrorMessage({ name: 'StorageUnknownError' }), NO_CONNECTION)
 check('anything else', storageErrorMessage({ status: 500 }), 'Algo salió mal. Inténtalo de nuevo en unos minutos.')

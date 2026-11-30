@@ -10,6 +10,7 @@ import {
   filesCount, filesSummary, previewTiles, sortAttachments, BUCKET, LINK_SECONDS, type Attachment, type Tile,
 } from '../lib/newsFiles.ts'
 import { readListScroll, saveListScroll, type FromList } from '../lib/listScroll.ts'
+import { commentsCount } from '../lib/postText.ts'
 import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './Novedades.module.css'
 
@@ -27,9 +28,13 @@ interface NewsPost {
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
-  /** Its photos and PDFs (only those the reader may see: the database
-      decides) */
+  /** Its photos, PDFs and videos (only those the reader may see: the
+      database decides) */
   news_attachments: PreviewFile[]
+  /** How many comments the reader may see (migration 9), counted by the
+      database in the same request: [{ count: 3 }]. Free members can't
+      read comments, so for them it is always 0. */
+  news_comments: { count: number }[]
 }
 
 /** Signed links (file addresses that stop working after 1 hour) of the
@@ -75,10 +80,12 @@ export default function Novedades() {
         // RLS already limits clients to their state (and paid_only). Asking
         // for the same here gives admins the same view as a client of this
         // state: published, date has come, this state or all states.
-        // Each post comes with its files' rows in the same request.
+        // Each post comes with its files' rows and the number of its
+        // comments in the same request. The count is made under RLS
+        // (migration 9): only comments this reader may read are counted.
         const { data, error } = await client
           .from('news_posts')
-          .select('id, title, body, published_at, state, news_attachments(' + PREVIEW_FILE_COLUMNS + ')')
+          .select('id, title, body, published_at, state, news_attachments(' + PREVIEW_FILE_COLUMNS + '), news_comments(count)')
           .eq('published', true)
           .lte('published_at', new Date().toISOString())
           .or('state.is.null,state.eq.' + stateId)
@@ -201,8 +208,8 @@ async function thumbLinks(client: NonNullable<typeof supabase>, posts: NewsPost[
 
 /** One news post as a preview, in its own frame: the date and the tag in
     one cell; in the other, the title, the start of the text (plain text,
-    no links: the whole preview is one link already) and, when the post has
-    files, a square file area on the right, filled by the number of files
+    no links: the whole preview is one link already), the number of
+    comments when there are any, and, when the post has files, a square file area on the right, filled by the number of files
     (see previewTiles in newsFiles.ts). On phones there is no file area:
     a box above the tag says how many files there are instead.
 
@@ -218,6 +225,7 @@ function Post({ post, readerState, links, onOpen }: {
 }) {
   const files = useMemo(() => sortAttachments(post.news_attachments ?? []), [post.news_attachments])
   const tiles = useMemo(() => previewTiles(files), [files])
+  const comments = commentsCount(post.news_comments?.[0]?.count ?? 0)
   const state: FromList = { fromList: true }
   return (
     <article className={styles.post + ' ' + styles.isPreview}>
@@ -229,6 +237,7 @@ function Post({ post, readerState, links, onOpen }: {
           </Link>
         </h2>
         {post.body && <PreviewText text={post.body} />}
+        {comments && <p className={styles.previewComments}>{comments}</p>}
         {tiles.length > 0 && (
           <>
             {/* Screen readers hear "Archivos: 3 fotos y 1 PDF" instead */}
@@ -277,8 +286,8 @@ const TILES_LAYOUT: Record<number, string> = {
 }
 
 /** One tile of the file area: a photo's small copy (cropped to its tile),
-    "FOTO" for a photo without one (or whose link failed), "PDF", or the
-    black tile with a number. Decoration only: the summary is read
+    "FOTO" for a photo without one (or whose link failed), "PDF", "VÍDEO"
+    (videos never have a small copy), or the black tile with a number. Decoration only: the summary is read
     instead. */
 function TileCell({ tile, links }: { tile: Tile; links: Links }) {
   if (tile.kind === 'thumb' && links[tile.path]) {
@@ -292,5 +301,6 @@ function TileCell({ tile, links }: { tile: Tile; links: Links }) {
     return <span className={styles.tile + ' ' + styles.tileWord}>Foto</span>
   }
   if (tile.kind === 'pdf') return <span className={styles.tile + ' ' + styles.tilePdf}>PDF</span>
+  if (tile.kind === 'video') return <span className={styles.tile + ' ' + styles.tileVideo}>Vídeo</span>
   return <span className={styles.tile + ' ' + styles.tileCount}>{tile.count}</span>
 }

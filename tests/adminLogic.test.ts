@@ -299,6 +299,9 @@ same('three photos', newsFilesText(3, 0), '3 fotos')
 same('one PDF', newsFilesText(0, 1), '1 PDF')
 same('two PDF', newsFilesText(0, 2), '2 PDF')
 same('photos and PDF', newsFilesText(2, 1), '2 fotos · 1 PDF')
+same('one video', newsFilesText(0, 0, 1), '1 vídeo')
+same('two videos', newsFilesText(0, 0, 2), '2 vídeos')
+same('photos, a video and PDF', newsFilesText(2, 1, 1), '2 fotos · 1 vídeo · 1 PDF')
 same('clients by name, without a name last (by email)', sortClients([
   client('1', null, null, { email: 'z@example.com' }),
   client('2', null, null, { first_name: 'Óscar', last_names: 'Zea' }),

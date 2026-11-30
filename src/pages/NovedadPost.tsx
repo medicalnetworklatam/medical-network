@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent, type SyntheticEvent } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import AreaLayout from './AreaLayout.tsx'
 import NewsMeta from './NewsMeta.tsx'
+import NewsComments from './NewsComments.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
-import { useProfile } from '../lib/profile.ts'
+import { useAuth } from '../lib/auth.ts'
+import { authorName, useProfile } from '../lib/profile.ts'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import { linkify } from '../lib/linkify.tsx'
 import { cameFromList } from '../lib/listScroll.ts'
 import {
-  altText, sortAttachments, ATTACHMENT_COLUMNS, BUCKET, LINK_SECONDS, type Attachment,
+  altText, bucketOf, sortAttachments, videoLabel, ATTACHMENT_COLUMNS, BUCKET, LINK_SECONDS, VIDEO_BUCKET,
+  type Attachment,
 } from '../lib/newsFiles.ts'
 import styles from './Novedades.module.css'
 
@@ -21,8 +24,8 @@ interface NewsPost {
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
-  /** Its photos and PDFs (only those the reader may see: the database
-      decides) */
+  /** Its photos, PDFs and videos (only those the reader may see: the
+      database decides) */
   news_attachments: Attachment[]
 }
 
@@ -47,7 +50,8 @@ const NOT_FOUND = 'No encontramos esta novedad.'
 /** One Novedades post, whole, on its own page (/novedades/<id>), inside the
     shared column with Novedades marked (DECISIONS.md, 18 Nov 2026,
     evening): "← Novedades", then the date and tag, the title, the full text
-    with its links, the photos whole and the PDFs.
+    with its links, the photos whole, the videos and the PDFs; below the
+    post, its comments (NewsComments.tsx, migration 9).
 
     It asks for the post with the same filters as the list (published, date
     has come, the reader's state or all states), so admins see what a client
@@ -59,8 +63,14 @@ export default function NovedadPost() {
   const { id = '' } = useParams()
   const validId = UUID.test(id)
   const postId = id.toLowerCase()
+  const { session } = useAuth()
   const { profile } = useProfile()
   const stateId = profile?.main_state ?? null
+  const userId = session?.user.id ?? null
+  const isAdmin = profile?.is_admin === true
+  // Comments: paid members and admins. The database (RLS) decides in the
+  // end; this only avoids useless requests.
+  const canComment = profile?.plan === 'paid' || isAdmin
   const location = useLocation()
   const navigate = useNavigate()
   const navigationType = useNavigationType()
@@ -156,6 +166,16 @@ export default function NovedadPost() {
         ) : (
           <div className={styles.posts}>
             <FullPost post={current.post} readerState={stateId} links={current.links} />
+            {userId && profile && (
+              <NewsComments
+                key={current.post.id + ':' + userId}
+                postId={current.post.id}
+                userId={userId}
+                isAdmin={isAdmin}
+                canRead={canComment}
+                shownName={authorName(profile.first_name ?? '', profile.last_names ?? '')}
+              />
+            )}
           </div>
         )}
       </main>
@@ -163,24 +183,31 @@ export default function NovedadPost() {
   )
 }
 
-/** One signed link for each of this post's files (the full photos and the
-    PDFs), in ONE request. The storage service makes a link only for a file
-    the reader may read (migration 5). If the request fails, the post is
-    still shown and each file says it couldn't be loaded. */
+/** One signed link (valid 1 hour) for each of this post's files: ONE
+    request for the full photos and the PDFs (bucket news-files), and one
+    for the videos (bucket news-videos, migration 9), sent together. The
+    storage service makes a link only for a file the reader may read
+    (migrations 5 and 9). If a request fails, the post is still shown and
+    each of its files says it couldn't be loaded. */
 async function fileLinks(client: NonNullable<typeof supabase>, post: NewsPost): Promise<Links> {
-  const paths = (post.news_attachments ?? []).map((a) => a.path)
-  if (paths.length === 0) return {}
-  try {
-    const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS)
-    if (error || !data) return {}
-    const links: Links = {}
-    for (const item of data) {
-      if (item.path && item.signedUrl && !item.error) links[item.path] = item.signedUrl
+  const files = post.news_attachments ?? []
+  const inBucket = (bucket: string) => files.filter((a) => bucketOf(a.kind) === bucket).map((a) => a.path)
+  const parts = await Promise.all([BUCKET, VIDEO_BUCKET].map(async (bucket): Promise<Links> => {
+    const paths = inBucket(bucket)
+    if (paths.length === 0) return {}
+    try {
+      const { data, error } = await client.storage.from(bucket).createSignedUrls(paths, LINK_SECONDS)
+      if (error || !data) return {}
+      const links: Links = {}
+      for (const item of data) {
+        if (item.path && item.signedUrl && !item.error) links[item.path] = item.signedUrl
+      }
+      return links
+    } catch {
+      return {}
     }
-    return links
-  } catch {
-    return {}
-  }
+  }))
+  return Object.assign({}, ...parts)
 }
 
 /** The whole post, in the same frame as the list: the date and the tag in
@@ -215,10 +242,11 @@ function FullPost({ post, readerState, links }: {
   )
 }
 
-/** One file of a post. Both kinds open in a new tab, from the storage
+/** One file of a post. Photos and PDFs open in a new tab, from the storage
     service's own address (never inside this site, never as HTML).
     - a photo: shown whole, never taller than the screen and never cropped
       (design-hero/DESIGN-RULES.md); tapping it opens it full size
+    - a video: the browser's own player (VideoFile)
     - a PDF: a row with its name and "Abrir PDF" */
 function PostFile({ file, url, title }: { file: Attachment; url: string | undefined; title: string }) {
   if (!url) {
@@ -226,7 +254,7 @@ function PostFile({ file, url, title }: { file: Attachment; url: string | undefi
       <p className={styles.fileMissing}>
         {file.kind === 'pdf'
           ? <>No se pudo cargar el PDF «{file.file_name}».</>
-          : 'No se pudo cargar esta foto.'}{' '}
+          : file.kind === 'video' ? 'No se pudo cargar este vídeo.' : 'No se pudo cargar esta foto.'}{' '}
         Vuelve a cargar la página para intentarlo de nuevo.
       </p>
     )
@@ -239,6 +267,7 @@ function PostFile({ file, url, title }: { file: Attachment; url: string | undefi
       </a>
     )
   }
+  if (file.kind === 'video') return <VideoFile url={url} title={title} />
   return (
     <a className={styles.pdf} href={url} target="_blank" rel="noopener noreferrer">
       <span className={styles.pdfKind} aria-hidden="true">PDF</span>
@@ -247,5 +276,44 @@ function PostFile({ file, url, title }: { file: Attachment; url: string | undefi
         Abrir PDF<span className="sr-only"> (se abre en una pestaña nueva)</span>
       </span>
     </a>
+  )
+}
+
+/** A video, in the browser's own player: controls, never autoplay, only
+    its first details loaded until the reader presses play (preload
+    "metadata"), and on iPhone played inside the page (playsinline), never
+    full screen by itself. Shown whole, like a photo: never wider than the
+    cell, never taller than the screen.
+
+    Some browsers can't play every video: an iPhone's "Alta eficiencia"
+    (HEVC) .mov plays on Apple devices but often not on Windows or Android.
+    The browser then either reports an error or finds no picture in it
+    (width 0, sound only). Either way, the player is replaced by a short
+    message with "Abrir vídeo", which opens it in a new tab (the device may
+    play or download it there). */
+function VideoFile({ url, title }: { url: string; title: string }) {
+  const [unplayable, setUnplayable] = useState(false)
+  function onMetadata(e: SyntheticEvent<HTMLVideoElement>) {
+    if (e.currentTarget.videoWidth === 0) setUnplayable(true)
+  }
+  if (unplayable) {
+    return (
+      <div className={styles.videoFallback}>
+        <p className={styles.videoFallbackText}>Este vídeo no se puede reproducir en este navegador.</p>
+        <a className={styles.videoOpen} href={url} target="_blank" rel="noopener noreferrer">
+          Abrir vídeo<span className="sr-only"> (se abre en una pestaña nueva)</span>
+        </a>
+      </div>
+    )
+  }
+  return (
+    <video
+      className={styles.video} src={url} controls preload="metadata" playsInline
+      aria-label={videoLabel(title)}
+      onError={() => setUnplayable(true)} onLoadedMetadata={onMetadata}
+    >
+      {/* Only browsers without any video player show this */}
+      <a href={url} target="_blank" rel="noopener noreferrer">Abrir vídeo</a>
+    </video>
   )
 }
