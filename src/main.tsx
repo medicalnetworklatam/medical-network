@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 
 // The site's fonts and colour tokens. The fonts are self-hosted (no Google
 // servers): Albert Sans and Space Grotesk, SIL Open Font License.
@@ -18,7 +18,6 @@ import IniciarSesion from './pages/IniciarSesion.tsx'
 import RecuperarContrasena from './pages/RecuperarContrasena.tsx'
 import NuevaContrasena from './pages/NuevaContrasena.tsx'
 import Perfil from './pages/Perfil.tsx'
-import Comunidad from './pages/Comunidad.tsx'
 import Chat from './pages/Chat.tsx'
 import Contacto from './pages/Contacto.tsx'
 import Expediente from './pages/Expediente.tsx'
@@ -77,7 +76,12 @@ createRoot(document.getElementById('root')!).render(
               {/* Mi expediente and its screens (/expediente/1, /sobre…) */}
               <Route path="/expediente/*" element={<Expediente />} />
               <Route path="/documentos" element={<Documentos />} />
-              <Route path="/comunidad" element={<Comunidad />} />
+              {/* Comunidad MNL is hidden for now (DECISIONS.md, 30 Nov
+                  2026), for everyone: its page, code and posts stay.
+                  "replace": /comunidad is swapped for /novedades in the
+                  browser's history, so Back still works. To bring it
+                  back: <Comunidad /> here and its row in AreaLayout. */}
+              <Route path="/comunidad" element={<Navigate to="/novedades" replace />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/contacto" element={<Contacto />} />
               <Route path="/curriculum" element={<Curriculum />} />

@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 24 Nov 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 30 Nov 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -14,6 +14,39 @@ Last updated: 24 Nov 2026. This is the source of truth for the project. When a d
   - about 25 accounts in the first 12 months
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
+
+## Changes on 30 Nov 2026: news videos and comments, a new-note dot, the CV goes to the team
+
+Ivan's requests and answers (30 Nov 2026). Decided, not built yet. Built in three pull requests, one after the other: A (no database change), B (migration 9: videos and comments), C (migration 10: the new-note dot and the CV sent to the team).
+
+**Pull requests:** #41 (the new home page, 24 Nov) is merged by Ivan after Claude's code check of 30 Nov 2026 (merges into `main` without conflicts, tests and build pass, no new outside addresses, no hidden data in the new photos, home texts drawn as plain text). #40 (the home page without animations, 23 Nov late night) is closed without merging: it was replaced on 24 Nov.
+
+**Novedades**
+- **Titles in bold,** in the list and on the full post.
+- **Videos** (Ivan, 30 Nov 2026). This replaces "photos and PDFs only" (18 Nov) for news posts:
+  - Admins upload video files next to photos and PDFs, in the post's files page. They count towards the 10 files per post.
+  - Up to 50 MB per video while the project is on Supabase's Free plan (the Free plan's limit per file; the whole project has 1 GB, so about 20 such videos fill it). Supabase Pro comes only when it is really needed and the site is ready to launch, so no money is lost (Ivan); the limit is raised then.
+  - Proposed by Claude, to confirm in the plan: MP4 and MOV; a new private bucket `news-videos` with the same rule as `news-files` (a client reads a video only when a `news_attachments` row with exactly that path is theirs); `news_attachments` gets the kind `video`; the browser's own player, never playing by itself; signed links valid 1 hour; a "Vídeo" tile in the preview and "1 vídeo" in the phone's file-count box; the Supabase address added to `media-src` in `_headers`. A MOV filmed in the iPhone's “Alta eficiencia” format may not play in every browser: to check on the preview.
+- **Comments on news posts** (Ivan, 30 Nov 2026). This replaces "No comments or likes" (18 Nov). The preview shows how many comments a post has ("1 comentario", "3 comentarios"), and nothing when it has none. Proposed by Claude, to confirm in the plan:
+  - Only paid members and admins read and write comments, and only on posts they can see (the database follows the news rule). Free users see no comments.
+  - Same rules as Comunidad: the database sets the author name ("José P.") and "Equipo MNL"; plain text, 1 to 2,000 characters, with safe links; members delete their own, admins delete any; no editing, no replies; the same speed limit, counted together with the board and the chats.
+  - Shown under the full post, oldest first, with the writing box at the end. Deleted together with their post and with their author's account.
+
+**Mi expediente**
+- **A blue dot (Para ti)** on the "Mi expediente" row of the column, and on the phone's "Menú" button, when an admin has changed something for this client in the client layer (a personal note, or “aplica” / “no aplica”) since the client last saw it. Clicking the row goes straight to the newest changed step. The dot goes once the client has opened that step's screen. Screen readers hear "Nueva nota del equipo", so the dot is never the only signal. This needs the database to remember when the client last saw their expediente (migration 10); it settles the 21 Nov note that a "new" marker needs a database change.
+- **The "Abrir el formulario del currículum" button at the top of Mi expediente goes.** The link in step `p2` stays (Claude's proposal).
+
+**Mi currículum**
+- **A row “Mi currículum” in the column,** right after Mis documentos. This replaces "not in the column" (21 Nov).
+- **More meaningful colours on `/curriculum`,** using the five colours with a meaning (21 Nov, late). Claude Code proposes where; confirmed on the preview.
+- **“Preparar mi texto para el equipo MNL” sends the text to the team** (Ivan, 30 Nov 2026, the recommended option): the produced text is saved in the client's account, one copy per client, replaced at each send. Admins read it on the client's admin page. The client sees when it was sent. The draft itself still lives only on the device. This replaces "saved only on the device, never sent anywhere" (20–21 Nov). Proposed by Claude: paid clients only; a fourth button "Currículum" on the client hub with the status line "Enviado el <fecha>" or "Sin enviar"; the text shown as plain text with a "Copiar" button; admins can delete it. Known: the text can contain health and family periods (“Enfermedad”, “Cuidado de un familiar”); see “For the law firm”.
+
+**Mis documentos**
+- **A grid of cards, like Google Drive's file grid** (Ivan's screenshot, 30 Nov 2026): a big PDF tile, the file name and the date on each card; the whole card opens the PDF in a new tab. No picture of the first page (Ivan, 30 Nov 2026), so no database change, and files already uploaded look the same.
+
+**Comunidad MNL is hidden for now** (Ivan, 30 Nov 2026)
+- Proposed by Claude: the row goes from the column and `/comunidad` sends to `/novedades`, for everyone, admins included. The code, the table and the posts stay, so bringing it back is a small change. Scope item 7 is paused.
+- **The home page keeps “la Comunidad MNL”** in “Tu plataforma MNL” (Ivan, 30 Nov 2026), word for word, as decided on 24 Nov. Known: the page promises a feature clients can't open while it is hidden.
 
 ## Changes on 24 Nov 2026: the home page rebuilt from Ivan's own landing design
 
@@ -59,7 +92,7 @@ For the home page only, this replaces: Flatline and the five colours with a mean
 
 ## Changes on 23 Nov 2026 (late night): no animations on the home page
 
-**Replaced on 24 Nov 2026 before it was built** (see above). Kept as a record.
+**Replaced on 24 Nov 2026 before it was built** (see above). Kept as a record. Its pull request (#40) was closed without merging on 30 Nov 2026.
 
 Ivan's decision (23 Nov 2026): every animation on the home page goes, and scrolling it should be as easy as possible. This replaces "same text, order and scroll motion" (17 Nov evening) and "the look and the motion style stay" (23 Nov night). Text, order, colours, fonts, photos and the Calendly buttons stay as built in PR #38. The state map keeps its animations (it isn't the home page).
 
@@ -593,7 +626,7 @@ Since 21 Nov 2026 (night, later) these are split into separate screens, and sinc
 4. Progress saved to the account, the same on every device
 5. An admin screen showing every client's progress
 6. News for the client's one Bundesland
-7. The community board for all members (added 15 Nov 2026)
+7. The community board for all members (added 15 Nov 2026; hidden for now since 30 Nov 2026)
 8. The chat per Bundesland (added 17 Nov 2026, see "State chat")
 9. A contact page (added 20 Nov 2026)
 10. "Mis documentos": files admins upload for one client (added 20 Nov 2026)
@@ -625,7 +658,7 @@ Since 21 Nov 2026 (night, later) these are split into separate screens, and sinc
   - The React + Vite + TypeScript version is merged into `main` (pull request #3) and live on Cloudflare Pages. GitHub Pages is turned off.
   - It will be made private later (20 Nov 2026); checklist templates may be in it until then.
 
-- **What a news post can include:** decided 18 Nov 2026 (afternoon): title, plain text with automatic links, photos and PDFs (up to 10 files per post). No comments or likes.
+- **What a news post can include:** decided 18 Nov 2026 (afternoon): title, plain text with automatic links, photos and PDFs (up to 10 files per post). No comments or likes. Changed 30 Nov 2026: videos and comments too, no likes.
 - **Replies to community posts** (none in the prototype; replies can be added later)
 - **Alerts** (none in the first version)
 - **Calendar** (deferred)
@@ -651,7 +684,8 @@ The owner will hire a law firm for all legal work (decided 15 Nov 2026). Ivan an
   - how a post is reported and removed
   - showing "María G." names to other members
 - **Client documents ("Mis documentos"):** how long they are kept and how they are deleted.
-- **CV tool:** saving it to the account would store health and family periods.
+- **CV tool:** since 30 Nov 2026 the text a client sends is stored in their account (one copy, replaced at each send) and read by admins. It can contain health and family periods (special categories of personal data). How long it is kept and how it is deleted.
+- **Comments on news posts** (30 Nov 2026): the same questions as for the community (rules, reporting and removing, showing "María G." names).
 - **Diagnostic:** its Calendly button sends the visitor's answers to Calendly. (22 Nov 2026: only if the button stays; Claude proposed dropping it, since the owner uses the diagnostic during the call itself.) The owner types a prospect's answers into it during the call; nothing is stored, but the PDF he hands over contains them.
 - **Home page FAQ "¿Tengo derecho de desistimiento?"** (added 23 Nov 2026, the owner's wording, included by Ivan's choice): check the answer (14 days, §§ 312g, 355 BGB) and write the Widerrufsbelehrung it refers to.
 - **Testimonials:** Andrea's consent to her name, words and WhatsApp screenshot on the home page (given, per Ivan); how it is recorded. (Since 23 Nov 2026 only her name and words are shown.)

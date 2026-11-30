@@ -25,11 +25,8 @@
   --soft: color-mix(in srgb, var(--accent) 72%, transparent);
 }
 
-/* "Abrir el formulario del currículum" under the title */
-.cv-top { margin: 0; }
-
-/* The CV links: a filled black block with cream text (DECISIONS.md,
-   21 Nov 2026, late). "Reintentar": a square outline. */
+/* The CV link in step p2: a filled black block with cream text
+   (DECISIONS.md, 21 Nov 2026, late). "Reintentar": a square outline. */
 .cv-btn,
 .retry-btn {
   display: inline-flex;

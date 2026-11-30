@@ -226,10 +226,21 @@
   letter-spacing: .06em;
   color: color-mix(in srgb, var(--accent) 72%, transparent);
 }
+/* "Guardado en este dispositivo" and "Copiado — …": a small Hecho chip
+   while shown, like "Guardado." on the admin screens. "Selecciona el
+   texto y cópialo a mano" stays plain (an instruction, not a success). */
+.saved.is-done {
+  padding: 6px 10px;
+  background: var(--hecho);
+  color: var(--on-hecho);       /* black, 9.76:1 */
+}
 
 /* ---------- The gap check ---------- */
-/* A notice is a ruled cell; "Te faltan meses" is an inverted cell, as
-   errors are everywhere on the site (no red) */
+/* A notice is a ruled cell. Colour with meaning (DECISIONS.md, 21 Nov
+   2026, late; places approved by Ivan on 30 Nov 2026): "Te faltan meses"
+   is Alerta (careful, this can go wrong: a gap stops the expediente; it
+   isn't a site error, so it isn't an inverted cell), "Sin huecos" is
+   Hecho. Their words say the same, so colour never carries it alone. */
 .check {
   padding: 18px var(--gutter);
   border-bottom: 1px solid var(--rule);
@@ -242,9 +253,13 @@
   font-size: 16px;
   font-weight: 700;
 }
-.check.is-inverted {
-  background: var(--accent);
-  color: var(--ink);
+.check.is-alerta {
+  background: var(--alerta);
+  color: var(--on-alerta);      /* cream, 5.39:1 */
+}
+.check.is-hecho {
+  background: var(--hecho);
+  color: var(--on-hecho);       /* black, 9.76:1 */
 }
 .gaps {
   margin: 10px 0 0;
@@ -253,8 +268,9 @@
 }
 .gaps li { margin-bottom: 4px; }
 
-/* The timeline: covered months solid, gaps striped (so they differ
-   without colour), the first month and "hoy" under it */
+/* The timeline: covered months solid Hecho, gaps Alerta stripes (the
+   stripes keep them apart without colour), the first month and "hoy"
+   under it */
 .line {
   padding: 16px var(--gutter) 18px;
   border-bottom: 1px solid var(--rule);
@@ -270,12 +286,12 @@
   flex-basis: 0;
   min-width: 0;
 }
-.bar-covered { background: var(--accent); }
+.bar-covered { background: var(--hecho); }
 .bar-gap {
   background: repeating-linear-gradient(
     135deg,
-    var(--accent) 0 2px,
-    transparent 2px 7px
+    var(--alerta) 0 3px,
+    transparent 3px 8px
   );
 }
 .axis {

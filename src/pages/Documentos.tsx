@@ -20,8 +20,9 @@ type Loaded =
   | { key: string; ok: false; error: string }
 
 /** "Mis documentos" (DECISIONS.md, 21 Nov 2026, night): the PDFs the MNL
-    team uploaded for this client, newest first, each with its name, its
-    date (German time) and "Abrir PDF" in a new tab.
+    team uploaded for this client, newest first. Since 30 Nov 2026 a grid
+    of cards, like Google Drive's file grid: a big PDF tile, the name and
+    the date (German time); the whole card opens the PDF in a new tab.
     - free clients see one message, and the page asks for nothing (the
       database would refuse anyway)
     - the database (RLS, migration 8) decides which rows and files a client
@@ -118,33 +119,47 @@ function DocumentList({ userId }: { userId: string }) {
   }
 
   return (
-    <ul className={styles.list} aria-label="Tus documentos">
-      {current.documents.map((doc) => {
-        const url = current.links[doc.path]
-        return (
-          <li key={doc.id} className={styles.item}>
-            <div className={styles.info}>
-              {/* Plain text only (never HTML) */}
-              <p className={styles.name}>{doc.file_name}</p>
-              <p className={styles.date}>
-                <span className="sr-only">Subido el </span>
-                <time dateTime={doc.created_at}>{formatBerlinDateTime(doc.created_at)}</time>
-              </p>
-            </div>
-            {url ? (
-              <a className={styles.openBtn} href={url} target="_blank" rel="noopener noreferrer">
-                Abrir PDF
-                <span className="sr-only"> «{doc.file_name}» (se abre en una pestaña nueva)</span>
-              </a>
-            ) : (
-              <p className={styles.missing}>
-                No se pudo cargar este PDF. Vuelve a cargar la página para intentarlo de nuevo.
-              </p>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <div className={styles.files}>
+      <ul className={styles.grid} aria-label="Tus documentos">
+        {current.documents.map((doc) => {
+          const url = current.links[doc.path]
+          /* The card's words. The name is cut after two lines on screen
+             only: the whole name stays in the text, so screen readers read
+             it in full, and "title" shows it on mouse hover. Plain text
+             only (never HTML). */
+          const body = (
+            <>
+              <span className={styles.tile} aria-hidden="true">PDF</span>
+              <span className={styles.info}>
+                <span className={styles.name} title={doc.file_name}>{doc.file_name}</span>
+                <span className={styles.date}>
+                  <span className="sr-only">Subido el </span>
+                  <time dateTime={doc.created_at}>{formatBerlinDateTime(doc.created_at)}</time>
+                </span>
+              </span>
+            </>
+          )
+          return (
+            <li key={doc.id} className={styles.item}>
+              {url ? (
+                /* The whole card opens the PDF in a new tab (signed link) */
+                <a className={styles.card} href={url} target="_blank" rel="noopener noreferrer">
+                  {body}
+                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
+                </a>
+              ) : (
+                <div className={styles.card + ' ' + styles.isMissing}>
+                  {body}
+                  <span className={styles.missing}>
+                    No se pudo cargar este PDF. Vuelve a cargar la página para intentarlo de nuevo.
+                  </span>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
