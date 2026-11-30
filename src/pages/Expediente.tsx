@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import AreaLayout from './AreaLayout.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { useAuth } from '../lib/auth.ts'
@@ -10,10 +10,11 @@ import { fillPlaceholders } from '../lib/placeholders.ts'
 import { clientName, loadChecklist, loadTicks, progressFor, type ChecklistItem } from '../lib/adminData.ts'
 import {
   blockProgress, countChars, currentBlock, dbTrim, envelopeNote, loadClientSettings, pendingText,
-  readBlocks, readCards, readCover, stepView,
+  readBlocks, readCards, readCover, stepAnchor, stepFromHash, stepView,
   DETAILS_COLUMNS, DUDAS_COLUMNS, DUDAS_MAX, TEMPLATE_COLUMNS,
   type BlockInfo, type Cards, type ClientDetails, type ClientItemSetting, type Cover, type Dudas, type TemplateRow,
 } from '../lib/expediente.ts'
+import { useExpedienteNews } from '../lib/expedienteNews.ts'
 import board from './Comunidad.module.css'
 import styles from './Expediente.module.css'
 
@@ -288,6 +289,27 @@ function Checklist({ data, userId, state, screen, name }: {
     headingRef.current?.focus({ preventScroll: true })
   }, [screen])
 
+  /* ---------- The new-note dot's link: "#paso-<id>" on a block screen ----------
+     Scroll to that step and move the focus to it; only once the step has
+     been shown, save "seen" (DECISIONS.md, 30 Nov 2026). Runs after the
+     effect above, so it wins over "back to the top". */
+  const { hash } = useLocation()
+  const { markSeen } = useExpedienteNews()
+  /* the newest markSeen, so the effect below runs only when the screen or
+     the address changes (saving "seen" twice does nothing) */
+  const markSeenRef = useRef(markSeen)
+  useEffect(() => { markSeenRef.current = markSeen }, [markSeen])
+  useEffect(() => {
+    const id = stepFromHash(hash)
+    if (!id || typeof screen !== 'number') return
+    const el = document.getElementById(stepAnchor(id))
+    if (!el) return  // not a step of this screen
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+    markSeenRef.current()
+  }, [screen, hash])
+
   const index = SCREENS.indexOf(screen)
   const label = (s: Screen) =>
     s === 'resumen' ? 'Resumen' : s === 'sobre' ? 'El sobre' : s === 'dudas' ? 'Mis dudas' : `${s} · ${milestone(s)}`
@@ -546,7 +568,10 @@ function Step({ item, view, fill, busy, error, onToggle }: {
   const id = useId()
   const title = fill(item.title)
   return (
-    <li className={styles.step + (view.applies ? '' : ' ' + styles.isNa) + (view.done ? ' ' + styles.isDone : '')}>
+    <li
+      className={styles.step + (view.applies ? '' : ' ' + styles.isNa) + (view.done ? ' ' + styles.isDone : '')}
+      id={stepAnchor(item.id)} tabIndex={-1}
+    >
       <div className={styles.official}>
         <span className="sr-only">Número en la lista oficial: </span>
         <span className={styles.officialBox}>{fill(item.official_number) || '—'}</span>

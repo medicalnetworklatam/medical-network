@@ -288,3 +288,34 @@ export function currentBlock(progress: readonly BlockProgress[]): BlockProgress 
 export function pendingText(count: number): string {
   return count === 1 ? '1 pendiente' : `${count} pendientes`
 }
+
+/* ---------- The new-note dot (migration 10, DECISIONS.md 30 Nov 2026) ---------- */
+
+/** What public.expediente_news() returns: the newest change in the client
+    layer that the client hasn't seen yet */
+export interface ExpedienteNews {
+  item_id: string
+  /** The step's block (1–5), or null for a step that isn't from a template */
+  block: number | null
+  updated_at: string
+}
+
+/** The address part a step's own element gets on its block screen:
+    "paso-<item id>" */
+export function stepAnchor(itemId: string): string {
+  return 'paso-' + itemId
+}
+
+/** Where the "Mi expediente" row leads when there is something new: the
+    step's block screen, scrolled to the step. A step without a block is
+    shown after block 5 ("Otros pasos"). */
+export function newsPath(news: ExpedienteNews): string {
+  const block = news.block !== null && news.block >= 1 && news.block <= 5 ? news.block : 5
+  return '/expediente/' + block + '#' + stepAnchor(news.item_id)
+}
+
+/** The step named in the address ("#paso-<uuid>"), or null */
+export function stepFromHash(hash: string): string | null {
+  const m = /^#paso-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash)
+  return m ? m[1].toLowerCase() : null
+}

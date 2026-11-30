@@ -11,7 +11,8 @@
    Node.js 22 runs this TypeScript file directly. */
 
 import {
-  blockProgress, countChars, currentBlock, dbTrim, envelopeNote, pendingText, readBlocks, readCards, readCover, stepView,
+  blockProgress, countChars, currentBlock, dbTrim, envelopeNote, newsPath, pendingText, readBlocks, readCards, readCover,
+  stepAnchor, stepFromHash, stepView,
 } from '../src/lib/expediente.ts'
 
 let passed = 0
@@ -116,6 +117,23 @@ check('envelope note: "puede ir después"', envelopeNote('12 (puede ir después)
 check('envelope note: none', envelopeNote('6'), '')
 
 /* =========================================================================== */
+
+/* ---------- The new-note dot's link (30 Nov 2026) ---------- */
+{
+  const id = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+  check('dot link: the step\'s block screen, scrolled to the step',
+    newsPath({ item_id: id, block: 3, updated_at: '' }), '/expediente/3#paso-' + id)
+  check('dot link: a step without a block goes after block 5',
+    newsPath({ item_id: id, block: null, updated_at: '' }), '/expediente/5#paso-' + id)
+  check('dot link: an odd block goes to block 5 too',
+    newsPath({ item_id: id, block: 9, updated_at: '' }), '/expediente/5#paso-' + id)
+  check('the step\'s anchor', stepAnchor(id), 'paso-' + id)
+  check('reading the address back', stepFromHash('#' + stepAnchor(id)), id)
+  check('reading the address back: capitals are fine', stepFromHash('#paso-' + id.toUpperCase()), id)
+  check('no step in the address', stepFromHash(''), null)
+  check('something else in the address', stepFromHash('#paso-123'), null)
+  check('a step and more in the address', stepFromHash('#paso-' + id + 'x'), null)
+}
 
 if (failures.length) {
   console.error(`${failures.length} FAILED, ${passed} passed\n`)

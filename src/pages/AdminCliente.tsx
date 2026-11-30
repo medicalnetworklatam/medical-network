@@ -4,7 +4,7 @@ import { BigLinks } from './AdminLayout.tsx'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import {
-  documentCountText, loadChecklist, loadItemSettings, loadRoutes, loadTicks, progressFor, progressText,
+  cvStatusText, documentCountText, loadChecklist, loadItemSettings, loadRoutes, loadTicks, progressFor, progressText,
   setupMissing, stateName, type Progress,
 } from '../lib/adminData.ts'
 import styles from './Admin.module.css'
@@ -12,7 +12,7 @@ import styles from './Admin.module.css'
 /** One status line's answer */
 type Part<T> = { ok: true; value: T } | { ok: false; error: string }
 
-/** The three status lines' answers. `key` says which client values they
+/** The four status lines' answers. `key` says which client values they
     answer, so an old answer is never shown for newer values. */
 interface Summary {
   key: string
@@ -21,6 +21,8 @@ interface Summary {
   /** null = "—" (also for a free client, whose line says "Plan gratis") */
   progress: Part<Progress | null>
   documents: Part<number>
+  /** When the client last sent their CV text (null: never) */
+  cv: Part<string | null>
 }
 
 /** Runs one read; a failure becomes that line's error, never the others' */
@@ -33,7 +35,7 @@ async function part<T>(read: () => Promise<T>): Promise<Part<T>> {
 }
 
 /** /admin/clientes/<id> (and any other address under it): the client's name
-    as the title and three big buttons, each with a one-line status
+    as the title and four big buttons ("Currículum" added on 30 Nov 2026), each with a one-line status
     (DECISIONS.md, 21 Nov 2026, night, later). Drawn only once the client is
     loaded (AdminClientPage.tsx). */
 export default function AdminCliente() {
@@ -53,7 +55,7 @@ function ClientHub({ clientId, client }: ClientPage) {
     const db = supabase
     let cancelled = false
     async function load() {
-      const [routeName, progress, documents] = await Promise.all([
+      const [routeName, progress, documents, cv] = await Promise.all([
         // The route's name, from the routes table (its code is the fallback)
         part(async () => {
           if (!route) return ''
@@ -80,15 +82,22 @@ function ClientHub({ clientId, client }: ClientPage) {
           if (error) throw error
           return count ?? 0
         }),
+        // Only the date of the CV text, never the text itself
+        part(async () => {
+          const { data, error } = await db.from('cv_submissions').select('sent_at')
+            .eq('user_id', clientId).maybeSingle<{ sent_at: string }>()
+          if (error) throw error
+          return data?.sent_at ?? null
+        }),
       ])
-      if (!cancelled) setSummary({ key, route: routeName, progress, documents })
+      if (!cancelled) setSummary({ key, route: routeName, progress, documents, cv })
     }
     void load()
     return () => { cancelled = true }
   }, [clientId, client, state, route, plan, key])
   const current = summary?.key === key ? summary : null  // null = loading
   const error = current
-    ? [current.route, current.progress, current.documents].find((p) => !p.ok)
+    ? [current.route, current.progress, current.documents, current.cv].find((p) => !p.ok)
     : undefined
 
   /** A line's text: "Cargando…" while loading, nothing after an error */
@@ -139,6 +148,11 @@ function ClientHub({ clientId, client }: ClientPage) {
             to: `/admin/clientes/${clientId}/documentos`,
             title: 'Documentos',
             status: line(current?.documents, (count) => documentCountText(count) + (free ? ' · Plan gratis' : '')),
+          },
+          {
+            to: `/admin/clientes/${clientId}/curriculum`,
+            title: 'Currículum',
+            status: line(current?.cv, (sentAt) => cvStatusText(sentAt)),
           },
         ]}
       />

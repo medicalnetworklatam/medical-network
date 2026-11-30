@@ -11,7 +11,7 @@
 
 import { berlinToUtc, formatBerlinDateTime, utcToBerlin } from '../src/lib/berlinTime.ts'
 import {
-  clientName, documentCountText, lastActivity, newsFilesText, newsStatus, progressFor, progressText, readAll,
+  clientName, cvStatusText, documentCountText, lastActivity, newsFilesText, newsStatus, progressFor, progressText, readAll,
   setupMissing, sortClients, sortNews, stateName, stepApplies, STATES, summarise,
   type Client, type Item, type ItemSetting, type Page, type Tick,
 } from '../src/lib/adminData.ts'
@@ -288,6 +288,9 @@ same('paid without both', setupMissing({ plan: 'paid', main_state: null, route: 
 same('paid with a state code the map doesn\'t know: no state', setupMissing({ plan: 'paid', main_state: 'xx', route: 'r1' }), { state: true, route: false })
 same('free without both: no Alerta', setupMissing({ plan: 'free', main_state: null, route: null }), { state: false, route: false })
 
+same('CV never sent', cvStatusText(null), 'Sin enviar')
+same('CV sent, in German time', cvStatusText('2026-11-30T13:05:00Z'), 'Enviado el 30 nov 2026, 14:05')
+same('CV date that is not a date', cvStatusText('x'), 'Sin enviar')
 same('no documents', documentCountText(0), 'Sin documentos')
 same('one document', documentCountText(1), '1 documento')
 same('two documents', documentCountText(2), '2 documentos')

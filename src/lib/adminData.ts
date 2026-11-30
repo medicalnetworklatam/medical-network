@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MAP_SHAPES } from '../estados/mapShapes.ts'
+import { formatBerlinDateTime } from './berlinTime.ts'
 
 /* What the admin screens read, and the sums they make from it.
 
@@ -130,6 +131,13 @@ export function setupMissing(client: Pick<Client, 'main_state' | 'route' | 'plan
 export function documentCountText(count: number): string {
   if (count <= 0) return 'Sin documentos'
   return count === 1 ? '1 documento' : `${count} documentos`
+}
+
+/** The "Currículum" button's status line on the client hub: when the
+    client last sent their CV text (German time), or "Sin enviar" */
+export function cvStatusText(sentAt: string | null): string {
+  const when = sentAt ? formatBerlinDateTime(sentAt) : ''
+  return when ? 'Enviado el ' + when : 'Sin enviar'
 }
 
 /** "Sin archivos", "1 foto", "3 fotos · 1 PDF", "2 PDF", "1 vídeo",

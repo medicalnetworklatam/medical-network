@@ -10,7 +10,7 @@ import styles from './Admin.module.css'
 /* What a client ID looks like. Anything else in the address is not asked for. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** One of the three pages under a client's screen */
+/** One of the pages under a client's screen */
 export interface ClientSection {
   /** The page title ("Estado, ruta y plan"), also in the browser tab */
   title: string
@@ -38,7 +38,7 @@ type Loaded =
   | { attempt: number; ok: true; client: Client | null; routes: Route[] }
   | { attempt: number; ok: false; error: string }
 
-/** The one way the client pages (/admin/clientes/<id> and its three pages)
+/** The one way the client pages (/admin/clientes/<id> and its four pages)
     load their client:
     - the address must hold a valid ID, otherwise "Cliente no encontrado."
       and nothing is asked for;

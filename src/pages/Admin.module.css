@@ -475,6 +475,18 @@
 .docs-list .file-item > .file-btns { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; }
 .docs-list .file-item > .confirm { grid-column: 1 / -1; margin-top: 8px; }
 
+/* Currículum: the client's sent text, plain text with its own line
+   breaks (AdminClienteCurriculum.tsx) */
+.cv-text {
+  margin: 0;
+  padding: clamp(20px, 2.4vw, 32px) var(--gutter);
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The news form: title and text | Bundesland, date, ticks, button */
 .news-form-grid {
   display: grid;
@@ -504,6 +516,8 @@
 }
 .big-item { display: flex; min-width: 0; }
 .big-link {
+  /* the title's size is measured on this cell's width (cqi units) */
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex: 1 1 auto;
@@ -521,6 +535,9 @@
 .big-link.is-alerta { background: var(--alerta); color: var(--on-alerta); }
 .big-title {
   font: 700 clamp(28px, 3.6vw, 56px) / 1 var(--font);
+  /* ...but never wider than its cell: with four buttons on a client's hub
+     (30 Nov 2026), "Documentos" (about 6.2em wide) must fit unbroken */
+  font-size: min(clamp(28px, 3.6vw, 56px), (100cqi - 2 * var(--gutter)) / 6.2);
   letter-spacing: -.03em;
   overflow-wrap: break-word;
 }
