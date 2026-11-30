@@ -305,7 +305,7 @@ function CvForm({ userId }: { userId: string }) {
           <button type="button" className={board.smallBtn} ref={addRef} onClick={addPeriod}>
             Añadir un periodo
           </button>
-          <span className={styles.saved} aria-live="polite">{savedNote}</span>
+          <span className={styles.saved + (savedNote ? ' ' + styles.isDone : '')} aria-live="polite">{savedNote}</span>
         </div>
 
         <GapCells r={r} />
@@ -354,7 +354,7 @@ function CvForm({ userId }: { userId: string }) {
               Borrar todo y empezar de nuevo
             </button>
           )}
-          <span className={styles.saved} aria-live="polite">{copyNote}</span>
+          <span className={styles.saved + (copyNote === COPIED ? ' ' + styles.isDone : '')} aria-live="polite">{copyNote}</span>
         </div>
 
         {confirming && (
@@ -514,7 +514,7 @@ function GapCells({ r }: { r: ReturnType<typeof analiza> }) {
         </div>
       )}
       {r.huecos.length > 0 ? (
-        <div className={styles.check + ' ' + styles.isInverted}>
+        <div className={styles.check + ' ' + styles.isAlerta}>
           <p className={styles.checkLead}>Te faltan meses por explicar</p>
           <p>
             La autoridad alemana exige que no haya ni un mes en blanco. Añade un periodo que cubra
@@ -532,7 +532,7 @@ function GapCells({ r }: { r: ReturnType<typeof analiza> }) {
           </ul>
         </div>
       ) : r.sinFecha === 0 ? (
-        <div className={styles.check}>
+        <div className={styles.check + ' ' + styles.isHecho}>
           <p className={styles.checkLead}>Sin huecos</p>
           <p>
             Tu historial cubre cada mes desde {deNum(r.ini)} hasta hoy. Esto es justo lo que pide
