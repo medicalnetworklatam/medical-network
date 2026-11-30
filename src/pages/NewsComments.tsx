@@ -1,20 +1,29 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { supabase } from '../lib/supabase.ts'
 import { CHECK_FAILED, dataErrorMessage, NOT_ALLOWED } from '../lib/dataErrors.ts'
 import { initials } from '../lib/initials.ts'
-import { countChars, dbTrim, MAX_CHARS } from '../lib/postText.ts'
-import { PostCard, type Post } from './PostBoard.tsx'
-import board from './Comunidad.module.css'
-import styles from './Novedades.module.css'
+import { linkify } from '../lib/linkify.tsx'
+import { countChars, dbTrim, formatDateTime, MAX_CHARS } from '../lib/postText.ts'
+import styles from './NewsComments.module.css'
 
-/** One comment, as the page gets it (all plain text). The same fields as a
-    community post, so it is drawn by the same card (PostCard). */
-type Comment = Post
+/** One comment, as the page gets it (all plain text) */
+interface Comment {
+  id: string
+  author_id: string
+  author_name: string
+  /** True when the author was an admin when they wrote it ("Equipo MNL").
+      Set by the database only (migration 9). */
+  is_staff: boolean
+  body: string
+  created_at: string
+}
 
 const COLUMNS = 'id, author_id, author_name, is_staff, body, created_at'
 /** At most this many comments are loaded (oldest first); far more than a
     post is expected to get in the first version */
 const LIMIT = 500
+/** The counter under the writing box shows from this many characters on */
+const COUNTER_FROM = 1800
 
 /** Spanish message when the database refuses a new comment. (The speed
     limit has its own message in dataErrorMessage.) */
@@ -26,10 +35,11 @@ function publishErrorMessage(error: unknown): string {
 }
 
 /** The comments under a Novedades post (migration 9), on the full post's
-    page (NovedadPost.tsx): "Comentarios", the comments oldest first, then
-    the writing box at the end. Each comment is a card like Comunidad's
-    (initials, name, "Equipo MNL", date, the text with safe links, and
-    "Eliminar" with an in-page confirmation in Alerta).
+    page (NovedadPost.tsx), in their own compact look, like comments on a
+    social network (Ivan, 30 Nov 2026): a small "Comentarios (3)", the
+    comments oldest first (a small initials circle, the name, "Equipo MNL",
+    the date and "Eliminar" on one line, the text under it), then a slim
+    writing box that grows as you type. Styles in NewsComments.module.css.
 
     Paid members and admins read and write; free members see a short
     message and nothing is asked of the database. The database (RLS)
@@ -51,7 +61,6 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
   const [comments, setComments] = useState<Comment[] | null>(null)  // null = not loaded yet
   const [loading, setLoading] = useState(canRead)
   const [listError, setListError] = useState('')
-  const [attempt, setAttempt] = useState(0)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -61,6 +70,8 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
   /* Short Spanish messages for screen readers ("Comentario publicado.") */
   const [announcement, setAnnouncement] = useState('')
 
+  /* The comments are loaded once, when the page opens (no "Actualizar"
+     button: Ivan, 30 Nov 2026). Reloading the page shows new ones. */
   useEffect(() => {
     if (!canRead || !supabase) return
     const db = supabase
@@ -90,9 +101,9 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
     }
     void load()
     return () => { cancelled = true }
-  }, [canRead, postId, attempt])
+  }, [canRead, postId])
 
-  /* ---------- Form ---------- */
+  /* ---------- Writing box ---------- */
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [formError, setFormError] = useState('')
@@ -101,6 +112,19 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
   const count = countChars(body)
   const tooLong = count > MAX_CHARS
   const canPublish = body !== '' && !tooLong && !sending
+
+  /* The field starts as one line and grows with the text up to its CSS
+     max-height (about 4 lines), then scrolls. Its height is set from code
+     (the DOM's style property), which the site's CSP allows; a
+     style="..." attribute would be blocked. Empty, it stays one line
+     (the CSS min-height), whatever the placeholder needs. */
+  useLayoutEffect(() => {
+    const el = textRef.current
+    if (!el) return
+    if (draft === '') { el.style.height = ''; return }
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 2 + 'px'  // + the two 1px borders
+  }, [draft, canRead])
 
   async function onPublish(e: FormEvent) {
     e.preventDefault()
@@ -157,7 +181,7 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
         .select('id')
       if (error) message = dataErrorMessage(error)
       else if (!data?.length) {
-        message = 'No se pudo eliminar. Puede que ya se haya eliminado: pulsa «Actualizar».'
+        message = 'No se pudo eliminar. Puede que ya se haya eliminado: vuelve a cargar la página.'
       }
     } catch (err) {
       message = dataErrorMessage(err)
@@ -179,91 +203,141 @@ export default function NewsComments({ postId, userId, isAdmin, canRead, shownNa
   return (
     <section className={styles.comments} aria-labelledby="comments-heading" aria-busy={loading}>
       <span className="sr-only" role="status">{announcement}</span>
-      <div className={board.feedHead}>
-        <h2 className={board.sectionTitle} id="comments-heading" ref={headingRef} tabIndex={-1}>
-          Comentarios{comments && total > 0 ? ` (${total})` : ''}
-        </h2>
-        {canRead && (
-          <button
-            type="button" className={board.smallBtn}
-            onClick={() => setAttempt((n) => n + 1)} disabled={loading}
-          >
-            {loading && comments ? 'Actualizando…' : 'Actualizar'}
-          </button>
-        )}
-      </div>
+      <h2 className={styles.heading} id="comments-heading" ref={headingRef} tabIndex={-1}>
+        Comentarios{comments && total > 0 ? ` (${total})` : ''}
+      </h2>
 
       {!canRead ? (
-        <p className={board.message}>Los comentarios son para miembros con el paquete completo.</p>
+        <p className={styles.note}>Los comentarios son para miembros con el paquete completo.</p>
       ) : (
         <>
           {listError && (
-            <div className={board.message + ' ' + board.isError} role="alert">
-              <p>No se pudieron cargar los comentarios. {listError}</p>
-            </div>
+            <p className={styles.error} role="alert">No se pudieron cargar los comentarios. {listError}</p>
           )}
 
-          {/* The comments, oldest first, one card each */}
           {!comments ? (
-            loading && <p className={board.message} role="status">Cargando comentarios…</p>
+            loading && <p className={styles.note} role="status">Cargando comentarios…</p>
           ) : comments.length === 0 ? (
-            <p className={board.message}>Todavía no hay comentarios. Escribe el primero.</p>
+            <p className={styles.note}>Todavía no hay comentarios. Escribe el primero.</p>
           ) : (
-            comments.map((comment) => (
-              <PostCard
-                key={comment.id}
-                post={comment}
-                confirmText="¿Eliminar este comentario?"
-                canDelete={isAdmin || comment.author_id === userId}
-                confirming={confirmingId === comment.id}
-                deleting={deletingId === comment.id}
-                error={deleteError?.id === comment.id ? deleteError.message : ''}
-                onAsk={() => { setConfirmingId(comment.id); setDeleteError(null) }}
-                onCancel={() => { setConfirmingId(null); setDeleteError(null) }}
-                onConfirm={() => void onDelete(comment)}
-              />
-            ))
+            <ul className={styles.list}>
+              {comments.map((comment) => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  canDelete={isAdmin || comment.author_id === userId}
+                  confirming={confirmingId === comment.id}
+                  deleting={deletingId === comment.id}
+                  error={deleteError?.id === comment.id ? deleteError.message : ''}
+                  onAsk={() => { setConfirmingId(comment.id); setDeleteError(null) }}
+                  onCancel={() => { setConfirmingId(null); setDeleteError(null) }}
+                  onConfirm={() => void onDelete(comment)}
+                />
+              ))}
+            </ul>
           )}
 
-          {/* The writing box at the end, like the board's post box */}
-          <div className={board.composer + ' ' + styles.commentsComposer}>
-            <div className={board.composerHead}>
-              <span className={board.avatar} aria-hidden="true">{initials(shownName)}</span>
-              <div className={board.composerWho}>
-                <p className={board.composerName}>{shownName}</p>
-                <p className={board.composerIntro}>
-                  Comenta esta novedad. Solo texto. Los demás miembros verán tu nombre como «{shownName}».
-                </p>
-              </div>
-            </div>
-            <form className={board.composerForm} onSubmit={onPublish} noValidate>
-              <label className="sr-only" htmlFor="comment-body">Tu comentario</label>
+          {/* The writing box at the end: the reader's initials, a slim field
+              that grows, a small "Publicar" */}
+          <form className={styles.form} onSubmit={onPublish} noValidate>
+            <div className={styles.formRow}>
+              <span className={styles.avatar} aria-hidden="true">{initials(shownName)}</span>
+              <label className="sr-only" htmlFor="comment-body">
+                Tu comentario. Los demás miembros verán tu nombre como «{shownName}».
+              </label>
               <textarea
-                ref={textRef} id="comment-body" className={board.textarea + ' ' + board.composerText}
-                rows={3} value={draft}
+                ref={textRef} id="comment-body" className={styles.field}
+                rows={1} value={draft} placeholder="Escribe un comentario…"
                 onChange={(e) => { setDraft(e.target.value); setFormError('') }}
-                aria-describedby={'comment-count' + (formError ? ' comment-error' : '')}
+                aria-describedby={(count >= COUNTER_FROM ? 'comment-count' : '') + (formError ? ' comment-error' : '') || undefined}
                 aria-invalid={tooLong}
               />
-              <div className={board.formRow}>
-                <p className={board.counter + (tooLong ? ' ' + board.isOver : '')} id="comment-count">
-                  {count} / {MAX_CHARS}
-                  <span className="sr-only"> caracteres</span>
-                </p>
-                <button type="submit" className={board.primaryBtn} disabled={!canPublish}>
-                  {sending ? 'Publicando…' : 'Comentar'}
-                </button>
-              </div>
-              <div className={board.live} aria-live="polite">
-                {tooLong && <p className={board.fieldNote}>Puedes escribir como máximo 2000 caracteres.</p>}
-              </div>
-              <div className={board.live} aria-live="assertive">
-                {formError && <p className={board.error} id="comment-error">{formError}</p>}
-              </div>
-            </form>
-          </div>
+              <button type="submit" className={styles.publish} disabled={!canPublish}>
+                {sending ? 'Publicando…' : 'Publicar'}
+              </button>
+            </div>
+            {count >= COUNTER_FROM && (
+              <p className={styles.counter + (tooLong ? ' ' + styles.isOver : '')} id="comment-count">
+                {count} / {MAX_CHARS}
+                <span className="sr-only"> caracteres</span>
+              </p>
+            )}
+            <div className={styles.live} aria-live="polite">
+              {tooLong && <p className={styles.note}>Puedes escribir como máximo 2000 caracteres.</p>}
+            </div>
+            <div className={styles.live} aria-live="assertive">
+              {formError && <p className={styles.error} id="comment-error">{formError}</p>}
+            </div>
+          </form>
         </>
       )}
     </section>
+  )
+}
+
+/** One comment: the author's initials in a small circle; on one line the
+    name, "Equipo MNL" when an admin wrote it, the date and, when allowed,
+    "Eliminar"; the text under it (plain text with its web addresses as
+    links, built by linkify, never HTML; CSS keeps its line breaks). The
+    delete question stays small, inside the comment. */
+function CommentItem({ comment, canDelete, confirming, deleting, error, onAsk, onCancel, onConfirm }: {
+  comment: Comment
+  canDelete: boolean
+  confirming: boolean
+  deleting: boolean
+  error: string
+  onAsk: () => void
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  // Found once per comment, not again on every key press in the form
+  const text = useMemo(() => linkify(comment.body), [comment.body])
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  // Move the focus only after a click here, not when the comment first appears
+  const moved = useRef(false)
+  useEffect(() => {
+    if (!moved.current) return
+    if (confirming) cancelRef.current?.focus(); else deleteRef.current?.focus()
+  }, [confirming])
+
+  function ask() { moved.current = true; onAsk() }
+  function cancel() { moved.current = true; onCancel() }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && !deleting) cancel()
+  }
+
+  return (
+    <li className={styles.comment}>
+      <span className={styles.avatar} aria-hidden="true">{initials(comment.author_name)}</span>
+      <div className={styles.body}>
+        <p className={styles.meta}>
+          <span className={styles.name}>{comment.author_name}</span>
+          {/* Marked by the database on comments written by an admin */}
+          {comment.is_staff && <span className={styles.staff}>Equipo MNL</span>}
+          <time className={styles.when} dateTime={comment.created_at}>{formatDateTime(comment.created_at)}</time>
+          {canDelete && !confirming && (
+            <button type="button" className={styles.textBtn} ref={deleteRef} onClick={ask}>
+              Eliminar
+            </button>
+          )}
+        </p>
+        <p className={styles.text}>{text}</p>
+        {canDelete && confirming && (
+          <div className={styles.confirm} role="group" aria-label="Confirmar eliminación" onKeyDown={onKeyDown}>
+            <p className={styles.confirmText}>¿Eliminar este comentario?</p>
+            <button type="button" className={styles.danger} onClick={onConfirm} disabled={deleting}>
+              {deleting ? 'Eliminando…' : 'Sí, eliminar'}
+            </button>
+            <button type="button" className={styles.cancel} ref={cancelRef} onClick={cancel} disabled={deleting}>
+              Cancelar
+            </button>
+          </div>
+        )}
+        <div className={styles.live} aria-live="assertive">
+          {error && <p className={styles.error}>{error}</p>}
+        </div>
+      </div>
+    </li>
   )
 }

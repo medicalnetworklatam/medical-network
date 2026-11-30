@@ -548,19 +548,6 @@
   outline-offset: 3px;
 }
 
-/* The comments under the full post (NewsComments.tsx, migration 9): a
-   frame as wide as the post's, holding the cards and the writing box of
-   Comunidad (Comunidad.module.css). The writing box is the frame's last
-   row, so its own bottom line goes (the frame draws it). */
-.comments {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 64rem;
-  border: 1px solid var(--accent);
-}
-.comments .comments-composer { border-bottom: 0; }
-
 /* A file that couldn't get its link: a ruled notice */
 .file-missing {
   margin: 0;

@@ -563,7 +563,7 @@ export default function PostBoard({ userId, isAdmin, shownName, state = null }: 
     "Eliminar" as a quiet button at the bottom when allowed. The body is
     plain text with its web addresses as links (linkify, never HTML); CSS
     keeps its line breaks. */
-export function PostCard({ post, confirmText, canDelete, confirming, deleting, error, onAsk, onCancel, onConfirm }: {
+function PostCard({ post, confirmText, canDelete, confirming, deleting, error, onAsk, onCancel, onConfirm }: {
   post: Post
   confirmText: string
   canDelete: boolean
