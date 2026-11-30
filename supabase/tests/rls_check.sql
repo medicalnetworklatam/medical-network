@@ -119,6 +119,10 @@ declare
   v_orphan       text;
   v_draft        text;
   video_files    text[];   -- the four videos above
+  -- Every check below looks only at the test's own rows and files, never
+  -- a whole table or bucket, so real comments, videos and posts never
+  -- change a result: comments only on these test posts...
+  comment_posts  uuid[];   -- n_bw, n_bw_draft, n_bw_future and n_all
   names          text[];
   -- the 16 state codes (the same list as public.state_code in migration 1)
   states  text[] := array['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv',
@@ -2741,6 +2745,8 @@ begin
   v_orphan := n_bw::text       || '/' || gen_random_uuid()::text || '.mp4';
   v_draft  := n_bw_draft::text || '/' || gen_random_uuid()::text || '.mp4';
   video_files := array[v_mp4, v_mov, v_orphan, v_draft];
+  -- (...and videos only among video_files)
+  comment_posts := array[n_bw, n_bw_draft, n_bw_future, n_all];
 
   -- CHECK (migration 9): news_comments has RLS on, and the website may
   -- read, delete, and add sending only post_id and body: never the author,
@@ -3203,7 +3209,7 @@ begin
   if cnt <> 1 then raise exception 'FAIL: free client A in Baden-Württemberg can''t read the free BW post'; end if;
   select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name in (v_mp4, v_mov);
   if cnt <> 2 then raise exception 'FAIL: free client A reads % of the 2 videos of a free post they can read', cnt; end if;
-  select count(*) into cnt from public.news_comments;
+  select count(*) into cnt from public.news_comments where post_id = any (comment_posts);
   if cnt <> 0 then raise exception 'FAIL: free client A reads % comments', cnt; end if;
   begin
     insert into public.news_comments (post_id, body) values (n_bw, 'Soy gratis');
@@ -3225,7 +3231,7 @@ begin
   -- CHECK: a logged-out visitor can't read or add comments, reads no video
   -- and can't upload one
   begin
-    select count(*) into cnt from public.news_comments;
+    select count(*) into cnt from public.news_comments where post_id = any (comment_posts);
     raise exception 'FAIL: a logged-out visitor can read news_comments';
   exception when insufficient_privilege then null;
   end;
@@ -3235,7 +3241,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    select count(*) into cnt from storage.objects where bucket_id = 'news-videos';
+    select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
   exception when insufficient_privilege then cnt := 0;
   end;
   if cnt <> 0 then raise exception 'FAIL: a logged-out visitor reads % videos', cnt; end if;
@@ -3274,12 +3280,16 @@ begin
   if rc <> 2 then raise exception 'FAIL: admin deleted % of 2 videos', rc; end if;
   ok := ok + 1;
 
-  -- CHECK: once its row is gone, H no longer sees the deleted video
+  -- CHECK: once its row is gone, H no longer sees the deleted video; of
+  -- the test's own four videos, H now reads exactly the one left with a
+  -- row. (Only the test's videos are counted: a real video H may see, e.g.
+  -- on a demo post for Baden-Württemberg, must not change the result.)
   reset role;
   perform set_config('request.jwt.claims',
     json_build_object('sub', ch, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select coalesce(array_agg(name), '{}') into names from storage.objects where bucket_id = 'news-videos';
+  select coalesce(array_agg(name), '{}') into names from storage.objects
+   where bucket_id = 'news-videos' and name = any (video_files);
   if names <> array[v_mp4] then
     raise exception 'FAIL: after deleting, paid client H reads % videos instead of 1', cardinality(names);
   end if;
@@ -3293,7 +3303,7 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', ch, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select count(*) into cnt from public.news_comments;
+  select count(*) into cnt from public.news_comments where post_id = any (comment_posts);
   if cnt <> 0 then raise exception 'FAIL: client H, now free, reads % comments', cnt; end if;
   delete from public.news_comments where author_id = ch;
   get diagnostics rc = row_count;
