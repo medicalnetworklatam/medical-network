@@ -17,7 +17,7 @@ Last updated: 30 Nov 2026. This is the source of truth for the project. When a d
 
 ## Changes on 30 Nov 2026: news videos and comments, a new-note dot, the CV goes to the team
 
-Ivan's requests and answers (30 Nov 2026). Decided, not built yet. Built in three pull requests, one after the other: A (no database change), B (migration 9: videos and comments), C (migration 10: the new-note dot and the CV sent to the team).
+Ivan's requests and answers (30 Nov 2026). Built and merged the same day in three pull requests: A = PR #42 (no database change), B = PR #43 (migration 9: videos and comments), C = PR #44 (migration 10: the new-note dot, the CV sent to the team, the CV page in four steps).
 
 **Pull requests:** #41 (the new home page, 24 Nov) is merged by Ivan after Claude's code check of 30 Nov 2026 (merges into `main` without conflicts, tests and build pass, no new outside addresses, no hidden data in the new photos, home texts drawn as plain text). #40 (the home page without animations, 23 Nov late night) is closed without merging: it was replaced on 24 Nov.
 
@@ -634,6 +634,7 @@ Since 21 Nov 2026 (night, later) these are split into separate screens, and sinc
   - Migration 7 (`20261120120000_checklist_templates.sql`, routes, checklist template fields, client layer, client details, Mis dudas) was applied on 21 Nov 2026. rls_check.sql showed ALL RLS TESTS PASSED (210 checks). The BW template (26 steps) was loaded the same day. PR #27 merged.
   - Migration 8 (`20261121200000_client_documents.sql`, Mis documentos: table `client_documents`, private bucket `client-files`, rules on stored files) was applied on 21 Nov 2026. rls_check.sql showed ALL RLS TESTS PASSED. PR #30 merged.
   - Migration 9 (`20261130120000_news_videos_comments.sql`, videos in news: bucket `news-videos`; `news_comments`; the speed limit counts comments) was applied on 30 Nov 2026. rls_check.sql showed ALL RLS TESTS PASSED (274 checks) after its checks were narrowed to the test's own rows. PR #43 merged.
+  - Migration 10 (`20261130130000_expediente_seen_cv_submissions.sql`, the new-note dot's `expediente_seen` and `public.expediente_news()`; `cv_submissions` with the text and the form's data) was applied on 30 Nov 2026. rls_check.sql showed ALL RLS TESTS PASSED (302 checks); the four check queries matched. PR #44 merged.
   - Before the first real client: switch to Pro and turn on leaked password protection; remove the preview and localhost redirect URLs or move testing to a separate project; delete old preview deployments (14 on 17 Nov 2026).
   - The admin account is web@medicalnetworklatam.com (shared for now). Suggested: separate admin logins for Ivan and his cousin before real clients arrive.
 - **Database changes are written as SQL files** in `supabase/migrations/` in the repository. Ivan applies them by pasting them into Supabase's SQL Editor, so no Supabase keys are ever given to Claude Code.
