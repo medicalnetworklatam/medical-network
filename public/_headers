@@ -23,6 +23,11 @@
 #                           migration 5). Nothing uses "data:" right now
 #                           (since 18 Nov 2026 the dropdown arrows are drawn
 #                           with CSS gradients), but it stays allowed.
+#   media-src 'self' https://hxqtyvwlzjobpniirixv.supabase.co
+#                           videos: our own files, and the videos of Novedades
+#                           posts, which come from the Supabase project's
+#                           private storage through signed links (since
+#                           30 Nov 2026, migration 9)
 #   font-src 'self'         fonts: only our own files (no Google Fonts)
 #   connect-src ...         data requests: our own site and the Supabase project
 #   object-src 'none'       no plug-ins
@@ -40,7 +45,7 @@
 # No Strict-Transport-Security (HSTS) yet: that comes with the custom domain.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://hxqtyvwlzjobpniirixv.supabase.co; font-src 'self'; connect-src 'self' https://hxqtyvwlzjobpniirixv.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://hxqtyvwlzjobpniirixv.supabase.co; media-src 'self' https://hxqtyvwlzjobpniirixv.supabase.co; font-src 'self'; connect-src 'self' https://hxqtyvwlzjobpniirixv.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

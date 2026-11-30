@@ -4,6 +4,7 @@ import { CHECK_FAILED, dataErrorMessage, NOT_ALLOWED } from '../lib/dataErrors.t
 import { linkify } from '../lib/linkify.tsx'
 import ChatView from './ChatView.tsx'
 import { initials } from '../lib/initials.ts'
+import { countChars, dbTrim, formatDateTime, MAX_CHARS as MAX } from '../lib/postText.ts'
 import styles from './Comunidad.module.css'
 
 /** One community post as the page gets it (all plain text) */
@@ -22,7 +23,6 @@ export interface Post {
 
 const COLUMNS = 'id, author_id, author_name, is_staff, body, created_at'
 const PAGE = 30   // posts per page
-const MAX = 2000  // the database allows 1 to 2,000 characters
 const REFRESH_MS = 20_000  // chat: look for new messages every 20 seconds
 const NEWER_MAX = 100      // chat: most new messages taken in one refresh
 
@@ -55,26 +55,6 @@ const CHAT_TEXTS: typeof BOARD_TEXTS = {
   published: 'Mensaje enviado.',
   deleted: 'Mensaje eliminado.',
   confirmDelete: '¿Eliminar este mensaje?',
-}
-
-/** Removes spaces, tabs, carriage returns and line breaks at both ends,
-    exactly like the database does (btrim(body, E' \t\r\n')). Not .trim(),
-    which also removes other kinds of spaces the database keeps. */
-function dbTrim(text: string): string {
-  return text.replace(/^[ \t\r\n]+/, '').replace(/[ \t\r\n]+$/, '')
-}
-
-/** Counts characters like the database (char_length): an emoji counts as 1 */
-function countChars(text: string): number {
-  return Array.from(text).length
-}
-
-/* "15 nov 2026, 14:05", in the reader's own time zone */
-const DATE_TIME = new Intl.DateTimeFormat('es-ES', {
-  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-})
-function formatDateTime(iso: string): string {
-  return DATE_TIME.format(new Date(iso)).replace('.', '')
 }
 
 /** What screen readers hear when one new message from someone else arrives
@@ -583,7 +563,7 @@ export default function PostBoard({ userId, isAdmin, shownName, state = null }: 
     "Eliminar" as a quiet button at the bottom when allowed. The body is
     plain text with its web addresses as links (linkify, never HTML); CSS
     keeps its line breaks. */
-function PostCard({ post, confirmText, canDelete, confirming, deleting, error, onAsk, onCancel, onConfirm }: {
+export function PostCard({ post, confirmText, canDelete, confirming, deleting, error, onAsk, onCancel, onConfirm }: {
   post: Post
   confirmText: string
   canDelete: boolean

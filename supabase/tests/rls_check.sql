@@ -1,5 +1,5 @@
 -- =============================================================================
--- RLS check: proves the access rules from migrations 1 to 8 work.
+-- RLS check: proves the access rules from migrations 1 to 9 work.
 -- =============================================================================
 -- Paste this whole file into Supabase's SQL Editor and press "Run".
 -- Run it after every migration, and again after any change to policies or
@@ -19,6 +19,9 @@
 --      removes them all again at the end. In the same way (migration 8),
 --      the admin uploads a few test PDFs into the "client-files" bucket,
 --      in test clients' folders, and they are removed at the end too.
+--      For migration 9 it adds client H (paid, Baden-Württemberg), three
+--      Baden-Württemberg test posts, test comments, and a few test videos in
+--      the "news-videos" bucket (again only rows, no real content).
 --   3. Pretends to be each of them in turn, the same way the website would be
 --      after a login, and checks what they can and can't see or change.
 --   4. Deletes everything it created.
@@ -46,6 +49,8 @@ declare
   ce     uuid := gen_random_uuid();   -- client E: paid, Bayern, the other test route
   cf     uuid := gen_random_uuid();   -- client F: paid, Thüringen, B's route
   cg     uuid := gen_random_uuid();   -- client G: paid, Bayern, B's route (exactly like B)
+  -- migration 9 (set up in its own section near the end)
+  ch     uuid := gen_random_uuid();   -- client H: paid, Baden-Württemberg, "Lucía" "Mora"
   -- test content
   item_active    uuid;
   item_archived  uuid;
@@ -98,6 +103,22 @@ declare
   doc_g          text;
   doc_a          text;
   doc_files      text[];   -- the five files above
+  -- migration 9: Baden-Württemberg test posts...
+  n_bw           uuid;   -- published, for Baden-Württemberg only, free for everyone
+  n_bw_draft     uuid;   -- for Baden-Württemberg, not published
+  n_bw_future    uuid;   -- for Baden-Württemberg, published, but its date is tomorrow
+  -- ...test comments...
+  cm_h1          uuid;   -- H's comment on the BW post
+  cm_h_all       uuid;   -- H's comment on the post for all states
+  cm_adm         uuid;   -- the admin's comment on the BW post
+  cm_adm_draft   uuid;   -- the admin's comment on the BW draft
+  -- ...and test videos in the bucket news-videos: two with a row in the BW
+  -- post, one in the BW post with NO row, one with a row in the BW draft
+  v_mp4          text;
+  v_mov          text;
+  v_orphan       text;
+  v_draft        text;
+  video_files    text[];   -- the four videos above
   names          text[];
   -- the 16 state codes (the same list as public.state_code in migration 1)
   states  text[] := array['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv',
@@ -2688,6 +2709,606 @@ begin
   end if;
   ok := ok + 1;
 
+  -- ===========================================================================
+  -- Migration 9: videos (bucket news-videos) and comments (news_comments)
+  -- ===========================================================================
+  -- New: client H (paid, Baden-Württemberg) and three BW test posts. Also
+  -- used: client G (paid, Bayern, who has posted nothing in this test, so
+  -- the speed limit can't get in the way of G's checks), client A (FREE,
+  -- moved to Baden-Württemberg here) and the admin. First, as you
+  -- (postgres), the setup and the safety nets.
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  insert into auth.users (instance_id, id, aud, role, email,
+                          raw_app_meta_data, raw_user_meta_data,
+                          created_at, updated_at)
+  values
+    ('00000000-0000-0000-0000-000000000000', ch, 'authenticated', 'authenticated',
+     'rls-test-h@example.invalid', '{}', '{"first_name": "Lucía", "last_names": "Mora"}', now(), now());
+  update public.profiles set plan = 'paid', main_state = 'bw' where id = ch;
+  update public.profiles set main_state = 'bw' where id = a;   -- A stays FREE
+  insert into public.news_posts (title, state, published, paid_only)
+    values ('[rls-test] Baden-Württemberg', 'bw', true, false) returning id into n_bw;
+  insert into public.news_posts (title, state, published, paid_only)
+    values ('[rls-test] BW borrador', 'bw', false, false) returning id into n_bw_draft;
+  insert into public.news_posts (title, state, published, paid_only, published_at)
+    values ('[rls-test] BW futuro', 'bw', true, false, now() + interval '1 day')
+    returning id into n_bw_future;
+
+  v_mp4    := n_bw::text       || '/' || gen_random_uuid()::text || '.mp4';
+  v_mov    := n_bw::text       || '/' || gen_random_uuid()::text || '.mov';
+  v_orphan := n_bw::text       || '/' || gen_random_uuid()::text || '.mp4';
+  v_draft  := n_bw_draft::text || '/' || gen_random_uuid()::text || '.mp4';
+  video_files := array[v_mp4, v_mov, v_orphan, v_draft];
+
+  -- CHECK (migration 9): news_comments has RLS on, and the website may
+  -- read, delete, and add sending only post_id and body: never the author,
+  -- the shown name, "Equipo MNL", the date or the id; never change a row;
+  -- never empty the table. Logged-out visitors have no rights at all.
+  select count(*) into cnt from pg_class
+   where oid = 'public.news_comments'::regclass and relrowsecurity;
+  if cnt <> 1 then raise exception 'FAIL: news_comments has Row Level Security switched off'; end if;
+  if not (has_table_privilege('authenticated', 'public.news_comments', 'SELECT')
+      and has_table_privilege('authenticated', 'public.news_comments', 'DELETE')
+      and has_column_privilege('authenticated', 'public.news_comments', 'post_id', 'INSERT')
+      and has_column_privilege('authenticated', 'public.news_comments', 'body', 'INSERT')) then
+    raise exception 'FAIL: the website lost a right it needs on news_comments';
+  end if;
+  if has_table_privilege('authenticated', 'public.news_comments', 'INSERT')       -- whole-table insert
+  or has_table_privilege('authenticated', 'public.news_comments', 'TRUNCATE')
+  or has_column_privilege('authenticated', 'public.news_comments', 'id', 'INSERT')
+  or has_column_privilege('authenticated', 'public.news_comments', 'author_id', 'INSERT')
+  or has_column_privilege('authenticated', 'public.news_comments', 'author_name', 'INSERT')
+  or has_column_privilege('authenticated', 'public.news_comments', 'is_staff', 'INSERT')
+  or has_column_privilege('authenticated', 'public.news_comments', 'created_at', 'INSERT')
+  or has_any_column_privilege('authenticated', 'public.news_comments', 'UPDATE')
+  or has_any_column_privilege('anon', 'public.news_comments', 'SELECT, INSERT, UPDATE')
+  or has_table_privilege('anon', 'public.news_comments', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
+    raise exception 'FAIL: someone has more rights than needed on news_comments';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 9): news_comments has exactly three rules: read, add
+  -- and delete. No rule to change a comment.
+  select string_agg(cmd, ',' order by cmd) into txt from pg_policies
+   where schemaname = 'public' and tablename = 'news_comments';
+  if txt is distinct from 'DELETE,INSERT,SELECT' then
+    raise exception 'FAIL: news_comments has the rules "%" instead of DELETE,INSERT,SELECT', txt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 9): new comments go through the same two trigger
+  -- functions as community posts (author and name; speed limit)
+  select string_agg(t.tgname || '=' || t.tgfoid::regproc::text, ',' order by t.tgname) into txt
+    from pg_trigger t
+   where t.tgrelid = 'public.news_comments'::regclass and not t.tgisinternal;
+  if txt is distinct from 'limit_news_comment_rate=private.limit_community_post_rate,'
+                          'set_news_comment_author=private.set_community_post_author' then
+    raise exception 'FAIL: news_comments has the triggers "%"', txt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 9): the rewritten speed-limit function keeps every
+  -- protection: SECURITY DEFINER, an empty fixed search_path, and nobody
+  -- (PUBLIC, logged out, logged in) may run it directly
+  select count(*) into cnt from pg_proc p
+   where p.oid = 'private.limit_community_post_rate()'::regprocedure
+     and p.prosecdef
+     and p.proconfig @> array['search_path=""'];
+  if cnt <> 1 then
+    raise exception 'FAIL: private.limit_community_post_rate() is not SECURITY DEFINER with an empty search_path';
+  end if;
+  select count(*) into cnt
+    from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+   where p.oid in ('private.limit_community_post_rate()'::regprocedure,
+                   'private.set_community_post_author()'::regprocedure)
+     and x.privilege_type = 'EXECUTE'
+     and x.grantee in (0, 'anon'::regrole::oid, 'authenticated'::regrole::oid);   -- 0 = PUBLIC
+  if cnt <> 0 then
+    raise exception 'FAIL: PUBLIC, logged-out or logged-in users may run a comment trigger function';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 9, safety net on the whole database): no function in
+  -- public or private takes a user ID (any uuid argument), so none can be
+  -- asked about another user; and no function the website may run in
+  -- private takes any argument at all
+  for fn in
+    select p.oid::regprocedure::text from pg_proc p
+     where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+       and 'uuid'::regtype::oid = any (p.proargtypes::oid[])
+  loop
+    raise exception 'FAIL: the function % takes a uuid argument', fn;
+  end loop;
+  for fn in
+    select p.oid::regprocedure::text from pg_proc p
+     where p.pronamespace = 'private'::regnamespace
+       and p.pronargs > 0
+       and (has_function_privilege('authenticated', p.oid, 'EXECUTE')
+         or has_function_privilege('anon', p.oid, 'EXECUTE'))
+  loop
+    raise exception 'FAIL: the website may run %, which takes arguments', fn;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK (migration 9): the bucket news-videos is private, at most 50 MB
+  -- per file, and takes only MP4 and MOV
+  select count(*) into cnt from storage.buckets
+   where id = 'news-videos'
+     and public is false
+     and file_size_limit = 52428800
+     and cardinality(allowed_mime_types) = 2
+     and allowed_mime_types @> array['video/mp4', 'video/quicktime'];
+  if cnt <> 1 then
+    raise exception 'FAIL: the bucket news-videos is missing, public, or has the wrong size limit or file types';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 9): news-videos has exactly three rules on
+  -- storage.objects: read, upload and delete. No rule to change (replace
+  -- or move) a file. The read rule asks for a row of kind 'video'. (No
+  -- other row can share a video's path, because paths are unique and a
+  -- photo or PDF row can't end in .mp4 or .mov, so this part of the rule
+  -- is read from its text rather than tried out.)
+  select string_agg(cmd, ',' order by cmd) into txt from pg_policies
+   where schemaname = 'storage' and tablename = 'objects' and policyname like 'news-videos:%';
+  if txt is distinct from 'DELETE,INSERT,SELECT' then
+    raise exception 'FAIL: news-videos has the rules "%" instead of DELETE,INSERT,SELECT', txt;
+  end if;
+  select qual into txt from pg_policies
+   where schemaname = 'storage' and tablename = 'objects'
+     and policyname = 'news-videos: read attached videos, admins read all';
+  if txt is null or position('''video''' in txt) = 0 then
+    raise exception 'FAIL: the read rule of news-videos does not ask for a row of kind video';
+  end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as the ADMIN
+  -- ---------------------------------------------------------------------------
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: admin uploads videos and adds their rows, the way the website
+  -- does it: first the file, then its row. One video in the BW post gets NO
+  -- row (like an upload whose row was never saved).
+  insert into storage.objects (bucket_id, name)
+    select 'news-videos', unnest(video_files);
+  get diagnostics rc = row_count;
+  if rc <> 4 then raise exception 'FAIL: admin uploaded % of 4 test videos', rc; end if;
+  insert into public.news_attachments (post_id, kind, path, file_name, sort_order)
+  values (n_bw,       'video', v_mp4,   'clase.mp4',    0),
+         (n_bw,       'video', v_mov,   'iphone.mov',   1),
+         (n_bw_draft, 'video', v_draft, 'borrador.mp4', 0);
+  get diagnostics rc = row_count;
+  if rc <> 3 then raise exception 'FAIL: admin added % of 3 video rows', rc; end if;
+  ok := ok + 1;
+
+  -- CHECK: admin reads every video, also the one with no row
+  select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
+  if cnt <> 4 then raise exception 'FAIL: admin reads % of the 4 test videos', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: news-videos refuses badly named files, even from an admin: a
+  -- folder that is a uuid but not an existing post, the uploaded file's own
+  -- name, a folder that isn't a uuid, a sub-folder, a photo or PDF ending,
+  -- another video ending, uppercase letters
+  names := array[
+    gen_random_uuid()::text || '/' || gen_random_uuid()::text || '.mp4',
+    n_bw::text || '/clase.mp4',
+    'no-es-un-uuid/' || gen_random_uuid()::text || '.mp4',
+    n_bw::text || '/carpeta/' || gen_random_uuid()::text || '.mp4',
+    n_bw::text || '/' || gen_random_uuid()::text || '.jpg',
+    n_bw::text || '/' || gen_random_uuid()::text || '.pdf',
+    n_bw::text || '/' || gen_random_uuid()::text || '.webm',
+    n_bw::text || '/' || upper(gen_random_uuid()::text) || '.mp4',
+    n_bw::text || '/' || gen_random_uuid()::text || '.MOV'];
+  foreach txt in array names loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('news-videos', txt);
+      raise exception 'FAIL: admin uploaded a video named %', txt;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: and news-files still refuses video endings (videos only go to
+  -- news-videos)
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('news-files', n_bw::text || '/' || gen_random_uuid()::text || '.mp4');
+    raise exception 'FAIL: admin uploaded a video to news-files';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+
+  -- CHECK: a video row's ending must be .mp4 or .mov, and only a video row
+  -- may end that way
+  for i in 1 .. 5 loop
+    begin
+      case i
+        when 1 then  -- a video with a .jpg ending
+          insert into public.news_attachments (post_id, kind, path, file_name)
+            values (n_bw, 'video', n_bw::text || '/' || gen_random_uuid()::text || '.jpg', 'x.jpg');
+        when 2 then  -- a video with a .pdf ending
+          insert into public.news_attachments (post_id, kind, path, file_name)
+            values (n_bw, 'video', n_bw::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf');
+        when 3 then  -- a photo with a .mp4 ending
+          insert into public.news_attachments (post_id, kind, path, file_name)
+            values (n_bw, 'image', n_bw::text || '/' || gen_random_uuid()::text || '.mp4', 'x.mp4');
+        when 4 then  -- a PDF with a .mov ending
+          insert into public.news_attachments (post_id, kind, path, file_name)
+            values (n_bw, 'pdf', n_bw::text || '/' || gen_random_uuid()::text || '.mov', 'x.mov');
+        when 5 then  -- another kind
+          insert into public.news_attachments (post_id, kind, path, file_name)
+            values (n_bw, 'audio', n_bw::text || '/' || gen_random_uuid()::text || '.mp4', 'x.mp4');
+      end case;
+      raise exception 'FAIL: news_attachments accepted bad video row number % of this check', i;
+    exception when check_violation then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: nobody replaces or moves a stored video, not even an admin (no
+  -- rule to change files in news-videos)
+  update storage.objects set name = n_bw::text || '/' || gen_random_uuid()::text || '.mp4'
+   where bucket_id = 'news-videos' and name = v_mp4;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: admin moved a video in storage'; end if;
+  update storage.objects set metadata = '{}'
+   where bucket_id = 'news-videos' and name = any (video_files);
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: admin changed a video in storage'; end if;
+  ok := ok + 1;
+
+  -- CHECK: admin comments on any post, also a draft (admins see every
+  -- post). The database sets the name and "Equipo MNL". The admin already
+  -- posted 20 times in this minute (see above), so this also proves that
+  -- admins are exempt from the speed limit for comments.
+  begin
+    insert into public.news_comments (post_id, body) values (n_bw, 'Comentario del equipo')
+      returning id into cm_adm;
+    insert into public.news_comments (post_id, body) values (n_bw_draft, 'En el borrador')
+      returning id into cm_adm_draft;
+  exception when sqlstate 'PT429' then
+    raise exception 'FAIL: the speed limit stopped the admin from commenting';
+  end;
+  select count(*) into cnt from public.news_comments
+   where id in (cm_adm, cm_adm_draft) and author_id = adm and author_name = 'María G.' and is_staff;
+  if cnt <> 2 then raise exception 'FAIL: the admin''s comments don''t have the admin''s name and "Equipo MNL"'; end if;
+  ok := ok + 1;
+
+  -- CHECK: even an admin can't send the author, the name, "Equipo MNL" or
+  -- the date of a comment, nor change one
+  for i in 1 .. 5 loop
+    begin
+      case i
+        when 1 then insert into public.news_comments (post_id, body, author_id) values (n_bw, 'x', ch);
+        when 2 then insert into public.news_comments (post_id, body, author_name) values (n_bw, 'x', 'Otro');
+        when 3 then insert into public.news_comments (post_id, body, is_staff) values (n_bw, 'x', false);
+        when 4 then insert into public.news_comments (post_id, body, created_at) values (n_bw, 'x', now());
+        when 5 then update public.news_comments set body = 'Cambiado' where id = cm_adm;
+      end case;
+      raise exception 'FAIL: admin sent a field of a comment they may not send (number % of this check)', i;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as CLIENT H (paid, Baden-Württemberg)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ch, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: H reads the BW post's two video rows and their two files, but
+  -- not the video with no row (also when listing the folder), nor the
+  -- draft's video
+  select count(*) into cnt from public.news_attachments where post_id = n_bw and kind = 'video';
+  if cnt <> 2 then raise exception 'FAIL: paid client H reads % of the 2 video rows of their post', cnt; end if;
+  select coalesce(array_agg(name order by name), '{}') into names from storage.objects
+   where bucket_id = 'news-videos' and name like n_bw::text || '/%';
+  if names <> (select array_agg(x order by x) from unnest(array[v_mp4, v_mov]) as x) then
+    raise exception 'FAIL: listing the BW post''s folder shows paid client H % videos instead of only the 2 with a row', cardinality(names);
+  end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name in (v_orphan, v_draft);
+  if cnt <> 0 then raise exception 'FAIL: paid client H reads a video with no row, or the draft''s video'; end if;
+  ok := ok + 1;
+
+  -- CHECK: H can't upload, change or delete a video, nor add or remove a
+  -- video row
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('news-videos', n_bw::text || '/' || gen_random_uuid()::text || '.mp4');
+    raise exception 'FAIL: client H uploaded a video';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.news_attachments (post_id, kind, path, file_name)
+      values (n_bw, 'video', v_orphan, 'mio.mp4');
+    raise exception 'FAIL: client H added a video row';
+  exception when insufficient_privilege then null;
+  end;
+  delete from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client H deleted a video'; end if;
+  update storage.objects set name = n_bw::text || '/' || gen_random_uuid()::text || '.mp4'
+   where bucket_id = 'news-videos' and name = v_mp4;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client H moved a video'; end if;
+  delete from public.news_attachments where path = v_mp4;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client H deleted a video row'; end if;
+  ok := ok + 1;
+
+  -- CHECK: H comments on the BW post. The database trims the text and sets
+  -- the author (H), the name ("Lucía" + "Mora" -> "Lucía M."), no "Equipo
+  -- MNL" and the date. H reads it, and the admin's comment.
+  insert into public.news_comments (post_id, body) values (n_bw, E'  Hola desde Stuttgart \n')
+    returning id into cm_h1;
+  select count(*) into cnt from public.news_comments
+   where id = cm_h1 and author_id = ch and author_name = 'Lucía M.' and not is_staff
+     and body = 'Hola desde Stuttgart' and created_at is not null;
+  if cnt <> 1 then raise exception 'FAIL: H''s comment did not get H''s author, name, date and trimmed text'; end if;
+  select count(*) into cnt from public.news_comments where post_id = n_bw;
+  if cnt <> 2 then raise exception 'FAIL: paid client H reads % of the 2 comments on their post', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: H can't send the author, the name, "Equipo MNL", the date or the
+  -- id of a comment (so can't pass as someone else, or as the team)
+  for i in 1 .. 5 loop
+    begin
+      case i
+        when 1 then insert into public.news_comments (post_id, body, author_id) values (n_bw, 'x', adm);
+        when 2 then insert into public.news_comments (post_id, body, author_name) values (n_bw, 'x', 'Equipo MNL');
+        when 3 then insert into public.news_comments (post_id, body, is_staff) values (n_bw, 'x', true);
+        when 4 then insert into public.news_comments (post_id, body, created_at) values (n_bw, 'x', now() - interval '1 day');
+        when 5 then insert into public.news_comments (id, post_id, body) values (gen_random_uuid(), n_bw, 'x');
+      end case;
+      raise exception 'FAIL: client H sent a field of a comment they may not send (number % of this check)', i;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: a comment is 1 to 2000 characters after trimming: only spaces
+  -- and line breaks, or 2001 characters, are refused; 2000 are accepted
+  for i in 1 .. 3 loop
+    begin
+      case i
+        when 1 then insert into public.news_comments (post_id, body) values (n_bw, '');
+        when 2 then insert into public.news_comments (post_id, body) values (n_bw, E'  \n\t ');
+        when 3 then insert into public.news_comments (post_id, body) values (n_bw, repeat('a', 2001));
+      end case;
+      raise exception 'FAIL: news_comments accepted bad text number % of this check', i;
+    exception when check_violation then null;
+    end;
+  end loop;
+  insert into public.news_comments (post_id, body) values (n_bw, repeat('ñ', 2000));
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: a comment of 2000 characters was refused'; end if;
+  ok := ok + 1;
+
+  -- CHECK: H comments on the post for all states
+  insert into public.news_comments (post_id, body) values (n_all, 'Para todos los estados')
+    returning id into cm_h_all;
+  ok := ok + 1;
+
+  -- CHECK: H can't read or comment on posts H can't read: the BW draft, the
+  -- BW post dated tomorrow, a Bayern post and a Thüringen post. (H has 3
+  -- comments now, under the speed limit, so these are refused by the rule,
+  -- not by the limit.)
+  select count(*) into cnt from public.news_comments where post_id = n_bw_draft;
+  if cnt <> 0 then raise exception 'FAIL: paid client H reads comments on an unpublished post'; end if;
+  foreach rel in array array[n_bw_draft, n_bw_future, n_free, n_other]::text[] loop
+    begin
+      insert into public.news_comments (post_id, body) values (rel::uuid, 'No debería');
+      raise exception 'FAIL: client H commented on post % that H can''t read', rel;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: nobody changes a comment, not even its author
+  begin
+    update public.news_comments set body = 'Cambiado' where id = cm_h1;
+    raise exception 'FAIL: client H changed their own comment';
+  exception when insufficient_privilege then ok := ok + 1;
+  end;
+
+  -- CHECK: comments and community posts share one speed limit (5 a minute).
+  -- H has 3 comments; a board post and a 4th comment make 5. Then both a
+  -- 6th comment and another board post are refused with the limit's code.
+  begin
+    insert into public.community_posts (body) values ('[rls-test] H en el tablón');
+    insert into public.news_comments (post_id, body) values (n_bw, 'Cuarto comentario');
+  exception when sqlstate 'PT429' then
+    raise exception 'FAIL: the speed limit stopped client H before 5 posts and comments';
+  end;
+  begin
+    insert into public.news_comments (post_id, body) values (n_bw, 'Sexto');
+    raise exception 'FAIL: the speed limit let client H write a 6th comment or post in one minute';
+  exception when sqlstate 'PT429' then ok := ok + 1;
+  end;
+  begin
+    insert into public.community_posts (body) values ('[rls-test] H otra vez');
+    raise exception 'FAIL: the speed limit did not count client H''s comments for the board';
+  exception when sqlstate 'PT429' then ok := ok + 1;
+  end;
+
+  -- CHECK: H deletes their own comment, but not the admin's
+  delete from public.news_comments where id = cm_adm;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client H deleted the admin''s comment'; end if;
+  delete from public.news_comments where id = cm_h1;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: client H could not delete their own comment'; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as CLIENT G (paid, Bayern: another state)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cg, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: G can't read the BW-only post, its comments, its video rows or
+  -- its videos
+  select count(*) into cnt from public.news_posts where id in (n_bw, n_bw_draft, n_bw_future);
+  if cnt <> 0 then raise exception 'FAIL: Bayern client G reads a Baden-Württemberg post'; end if;
+  select count(*) into cnt from public.news_comments where post_id in (n_bw, n_bw_draft);
+  if cnt <> 0 then raise exception 'FAIL: Bayern client G reads % comments on Baden-Württemberg posts', cnt; end if;
+  select count(*) into cnt from public.news_attachments where kind = 'video' and path = any (video_files);
+  if cnt <> 0 then raise exception 'FAIL: Bayern client G reads video rows of a Baden-Württemberg post'; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
+  if cnt <> 0 then raise exception 'FAIL: Bayern client G reads % videos of Baden-Württemberg posts', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: G can't comment on the BW-only post, nor on the BW draft or the
+  -- BW post dated tomorrow (G has written nothing, so it isn't the limit)
+  foreach rel in array array[n_bw, n_bw_draft, n_bw_future]::text[] loop
+    begin
+      insert into public.news_comments (post_id, body) values (rel::uuid, 'No debería');
+      raise exception 'FAIL: Bayern client G commented on the Baden-Württemberg post %', rel;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: G reads H's comment on the post for all states, with H's name
+  -- only (no email, no full name), and can't delete it
+  select count(*) into cnt from public.news_comments
+   where id = cm_h_all and author_name = 'Lucía M.';
+  if cnt <> 1 then raise exception 'FAIL: Bayern client G does not read H''s comment on the post for all states'; end if;
+  delete from public.news_comments where id = cm_h_all;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client G deleted client H''s comment'; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as CLIENT A (FREE, now in Baden-Württemberg)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: a free client reads the free BW post (and so its videos, like its
+  -- photos), but no comments at all, can't comment and can't delete one
+  select count(*) into cnt from public.news_posts where id = n_bw;
+  if cnt <> 1 then raise exception 'FAIL: free client A in Baden-Württemberg can''t read the free BW post'; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-videos' and name in (v_mp4, v_mov);
+  if cnt <> 2 then raise exception 'FAIL: free client A reads % of the 2 videos of a free post they can read', cnt; end if;
+  select count(*) into cnt from public.news_comments;
+  if cnt <> 0 then raise exception 'FAIL: free client A reads % comments', cnt; end if;
+  begin
+    insert into public.news_comments (post_id, body) values (n_bw, 'Soy gratis');
+    raise exception 'FAIL: free client A commented';
+  exception when insufficient_privilege then null;
+  end;
+  delete from public.news_comments where post_id = n_bw;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: free client A deleted comments'; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as a LOGGED-OUT visitor (anon)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+
+  -- CHECK: a logged-out visitor can't read or add comments, reads no video
+  -- and can't upload one
+  begin
+    select count(*) into cnt from public.news_comments;
+    raise exception 'FAIL: a logged-out visitor can read news_comments';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.news_comments (post_id, body) values (n_all, 'Anónimo');
+    raise exception 'FAIL: a logged-out visitor commented';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into cnt from storage.objects where bucket_id = 'news-videos';
+  exception when insufficient_privilege then cnt := 0;
+  end;
+  if cnt <> 0 then raise exception 'FAIL: a logged-out visitor reads % videos', cnt; end if;
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('news-videos', n_bw::text || '/' || gen_random_uuid()::text || '.mp4');
+    raise exception 'FAIL: a logged-out visitor uploaded a video';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 9, as the ADMIN again: deleting
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: admin deletes any comment (here H's), and reads every comment,
+  -- also the one on the draft
+  delete from public.news_comments where id = cm_h_all;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not delete client H''s comment'; end if;
+  select count(*) into cnt from public.news_comments where id = cm_adm_draft;
+  if cnt <> 1 then raise exception 'FAIL: admin can''t read a comment on a draft'; end if;
+  ok := ok + 1;
+
+  -- CHECK: admin deletes a video the way the website does it: the row
+  -- first, then the file; and also the video that has no row
+  delete from public.news_attachments where path = v_mov;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not delete a video row'; end if;
+  delete from storage.objects where bucket_id = 'news-videos' and name in (v_mov, v_orphan);
+  get diagnostics rc = row_count;
+  if rc <> 2 then raise exception 'FAIL: admin deleted % of 2 videos', rc; end if;
+  ok := ok + 1;
+
+  -- CHECK: once its row is gone, H no longer sees the deleted video
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ch, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select coalesce(array_agg(name), '{}') into names from storage.objects where bucket_id = 'news-videos';
+  if names <> array[v_mp4] then
+    raise exception 'FAIL: after deleting, paid client H reads % videos instead of 1', cardinality(names);
+  end if;
+  ok := ok + 1;
+
+  -- CHECK: a client who is no longer paid reads no comments, not even their
+  -- own, and can't delete them
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  update public.profiles set plan = 'free' where id = ch;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ch, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into cnt from public.news_comments;
+  if cnt <> 0 then raise exception 'FAIL: client H, now free, reads % comments', cnt; end if;
+  delete from public.news_comments where author_id = ch;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client H, now free, deleted their own comments'; end if;
+  ok := ok + 1;
+
+  -- CHECK: deleting a post deletes its comments (as you, postgres, like a
+  -- post deleted by hand in the SQL Editor)
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  delete from public.news_posts where id = n_bw_draft;
+  select count(*) into cnt from public.news_comments where id = cm_adm_draft;
+  if cnt <> 0 then raise exception 'FAIL: deleting a post did not delete its comments'; end if;
+  ok := ok + 1;
+
   -- ---------------------------------------------------------------------------
   -- Clean up, as you (postgres) again
   -- ---------------------------------------------------------------------------
@@ -2695,8 +3316,9 @@ begin
   perform set_config('request.jwt.claims', '', true);
 
   -- Deleting the logins also deletes their profiles, progress and posts.
-  delete from auth.users where id in (a, b, c, d, ce, cf, cg, adm);  -- and their client layer, details and dudas
-  delete from public.news_posts where title like '[rls-test]%';  -- and their attachment rows
+  delete from auth.users where id in (a, b, c, d, ce, cf, cg, ch, adm);  -- and their client layer, details, dudas and comments
+  delete from public.news_posts where title like '[rls-test]%';  -- and their attachment rows and comments
+  delete from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
   delete from storage.objects where bucket_id = 'news-files' and name = any (test_files || thumb_files);
   -- Deleting the logins removed their client_documents rows, but not their
   -- files (known limit of migration 8): remove the test files by hand
@@ -2706,25 +3328,30 @@ begin
   delete from public.routes where code like 'rls-test-%';
 
   -- CHECK: nothing from the test is left behind
-  select (select count(*) from public.profiles where id in (a, b, c, d, ce, cf, cg, adm))
-       + (select count(*) from auth.users where id in (a, b, c, d, ce, cf, cg, adm))
-       + (select count(*) from public.progress where user_id in (a, b, c, d, ce, cf, cg, adm))
-       + (select count(*) from public.community_posts where author_id in (a, b, c, d, ce, cf, cg, adm))
+  select (select count(*) from public.profiles where id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from auth.users where id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.progress where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.community_posts where author_id in (a, b, c, d, ce, cf, cg, ch, adm))
        + (select count(*) from public.checklist_items where code like 'rls-test-%' or route like 'rls-test-%')
        + (select count(*) from public.checklist_templates where route like 'rls-test-%')
-       + (select count(*) from public.client_item_settings where user_id in (a, b, c, d, ce, cf, cg, adm))
-       + (select count(*) from public.client_details where user_id in (a, b, c, d, ce, cf, cg, adm))
-       + (select count(*) from public.client_dudas where user_id in (a, b, c, d, ce, cf, cg, adm))
+       + (select count(*) from public.client_item_settings where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.client_details where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.client_dudas where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
        + (select count(*) from public.news_posts where title like '[rls-test]%')
        + (select count(*) from public.news_attachments
-           where path = any (test_files || thumb_files) or thumb_path = any (thumb_files))
+           where path = any (test_files || thumb_files || video_files) or thumb_path = any (thumb_files))
        + (select count(*) from storage.objects
            where bucket_id = 'news-files' and name = any (test_files || thumb_files))
        + (select count(*) from public.client_documents
-           where user_id in (a, b, c, d, ce, cf, cg, adm) or path = any (doc_files))
+           where user_id in (a, b, c, d, ce, cf, cg, ch, adm) or path = any (doc_files))
        + (select count(*) from storage.objects
            where bucket_id = 'client-files' and name = any (doc_files))
        + (select count(*) from public.routes where code like 'rls-test-%')
+       + (select count(*) from public.news_comments
+           where author_id in (a, b, c, d, ce, cf, cg, ch, adm)
+              or post_id in (n_bw, n_bw_draft, n_bw_future))
+       + (select count(*) from storage.objects
+           where bucket_id = 'news-videos' and name = any (video_files))
     into cnt;
   if cnt <> 0 then raise exception 'FAIL: % test rows were left behind', cnt; end if;
   ok := ok + 1;
