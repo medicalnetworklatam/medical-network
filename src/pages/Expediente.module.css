@@ -422,6 +422,8 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   border-bottom: 1px solid var(--rule);
+  /* the new-note dot's link scrolls here: room for the phone's sticky bar */
+  scroll-margin-top: 72px;
 }
 .official {
   display: flex;
@@ -515,6 +517,9 @@
 .tick:disabled { cursor: progress; }
 .tick-area:has(.tick:disabled) { opacity: .55; }
 .tick:focus-visible { outline: 2px solid var(--accent); outline-offset: -6px; }
+/* a step reached through the new-note dot gets the focus */
+.step:focus { outline: none; }
+.step:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 /* a step that doesn't apply: an empty dashed square, nothing to tick */
 .tick-na { border-style: dashed; border-color: var(--soft); }
 

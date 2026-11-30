@@ -20,8 +20,10 @@
 
 import { readFileSync } from 'node:fs'
 import {
-  TIPOS, aNum, analiza, cvText, deNum, emptyCv, meses, newPeriod, parseCv, storageKey,
-  type CvData, type CvPeriod,
+  ANSWER_MAX, CV_DATA_MAX, CV_TEXT_MAX, DETALLE_MAX, FIELD_MAX, TIPOS, DATO_KEYS, CARTA_KEYS,
+  aNum, analiza, cartaDone, chooseOpening, cvText, cvTextLength, datosDone, deNum, emptyCv, enviarDone,
+  formFromSent, jsonbTextBytes, meses, newPeriod, parseCv, parseDraft, periodosDone, storageKey,
+  type CvData, type CvPeriod, type Draft,
 } from '../src/lib/curriculum.ts'
 
 let passed = 0
@@ -288,11 +290,16 @@ same('no "Ivan" in the text', /ivan/i.test(textoEjemplo), false)
   same('no "Ivan" on the page', /\bivan\b/i.test(page), false)
   for (const words of [
     'Mandárselo al equipo MNL',
-    'Preparar mi texto para el equipo MNL',
-    'Copiado — pégaselo al equipo MNL por WhatsApp',
-    'Cópialo entero y mándaselo al equipo MNL',
-    'Selecciona el texto y cópialo a mano',
+    'Enviar mi información al equipo MNL',
+    'Tienes cambios en este dispositivo que aún no has enviado.',
+    'Reemplaza el texto que enviaste el',
+    'Enviado al equipo MNL el',
+    'Lo que ya enviaste se queda con el equipo MNL.',
+    'Lo que escribas aquí se queda en este dispositivo hasta que lo envíes al equipo MNL.',
   ]) same('on the page: ' + words, page.includes(words), true)
+  /* The WhatsApp copy flow is gone (30 Nov 2026) */
+  same('no WhatsApp on the page', /whatsapp/i.test(page), false)
+  same('no "Preparar mi texto" on the page', page.includes('Preparar mi texto'), false)
 }
 
 /* ===========================================================================
@@ -309,6 +316,129 @@ same('saved value of the wrong kind: empty', parseCv('[1,2]').per, [])
   same('a saved draft comes back the same text', cvText(back, HOY), textoEjemplo)
   const odd = parseCv(JSON.stringify({ d: { nombre: 5 }, per: [null, { desde: '2020-01', tipo: 7 }], c: { c1: 'hola' } }))
   same('only text is read back', [odd.d.nombre, odd.per.length, odd.per[0].tipo, odd.c.c1], ['', 1, '', 'hola'])
+}
+
+/* ===========================================================================
+   The draft on this device and what was sent (30 Nov 2026)
+   =========================================================================== */
+
+const T1 = '2026-11-30T10:00:00.123456+00:00'   // a sent_at, as the database gives it
+const T2 = '2026-11-30T12:30:00.654321+00:00'   // a later one
+const draftData: CvData = { d: { nombre: 'En este dispositivo' }, per: [], c: {} }
+const sentData: CvData = { d: { nombre: 'Lo enviado' }, per: [per('2020-01', '')], c: { c1: 'Sí' } }
+const sentRow = (at: string, data: unknown = sentData) => ({ sent_at: at, data })
+const draft = (base: string | null, changed: boolean): Draft => ({ data: draftData, base, changed })
+
+{
+  /* no draft on this device */
+  same('no draft, nothing sent: an empty form, not changed',
+    chooseOpening(null, null), { draft: { data: emptyCv(), base: null, changed: false }, replace: false })
+  const o = chooseOpening(null, sentRow(T1))
+  same('no draft: what was sent (through the draft checks)', o.draft.data, parseCv(JSON.stringify(sentData)))
+  same('no draft: based on the sent version, not changed', [o.draft.base, o.draft.changed, o.replace], [T1, false, false])
+  same('no draft, broken sent data: an empty form',
+    chooseOpening(null, sentRow(T1, [1, 2])).draft.data, emptyCv())
+  same('no draft, sent data that is not an object: an empty form',
+    chooseOpening(null, sentRow(T1, 'texto')).draft.data, emptyCv())
+  same('sent data: only text is read back',
+    formFromSent({ d: { nombre: 5, mail: 'a@b.c' }, per: [null, { desde: 7 }], c: { c1: ['x'] } }),
+    { d: { nombre: '', nac: '', lugar: '', nacion: '', dir: '', mail: 'a@b.c', tel: '' },
+      per: [{ desde: '', hasta: '', tipo: '', titulo: '', donde: '', ciudad: '', detalle: '' }],
+      c: { c1: '', c2: '', c3: '', c4: '', c5: '', c6: '' } })
+}
+{
+  /* a draft based on the current sent version */
+  same('draft on the current version, unchanged: the draft',
+    chooseOpening(draft(T1, false), sentRow(T1)), { draft: draft(T1, false), replace: false })
+  same('draft on the current version, changed: the draft, still changed (the message shows)',
+    chooseOpening(draft(T1, true), sentRow(T1)), { draft: draft(T1, true), replace: false })
+  same('draft based on nothing, nothing sent: the draft',
+    chooseOpening(draft(null, true), null), { draft: draft(null, true), replace: false })
+}
+{
+  /* the database's sent_at differs from the draft's base */
+  const later = chooseOpening(draft(T1, true), sentRow(T2))
+  same('sent again from another device: what was sent replaces the draft',
+    [later.draft.data.d.nombre, later.draft.base, later.draft.changed, later.replace], ['Lo enviado', T2, false, true])
+  const deleted = chooseOpening(draft(T1, false), null)
+  same('deleted by an admin: an empty form replaces the draft', deleted, { draft: { data: emptyCv(), base: null, changed: false }, replace: true })
+  const firstSend = chooseOpening(draft(null, true), sentRow(T1))
+  same('draft based on nothing, but something was sent (from another device): replaced',
+    [firstSend.draft.base, firstSend.replace], [T1, true])
+}
+{
+  /* drafts saved on the device */
+  same('nothing saved: no draft', parseDraft(null), null)
+  same('broken saved value: no draft', parseDraft('{not json'), null)
+  same('a saved list: no draft', parseDraft('[1]'), null)
+  const saved = JSON.stringify({ ...draftData, base: T1, changed: false })
+  same('a saved draft keeps its base and mark', [parseDraft(saved)?.base, parseDraft(saved)?.changed], [T1, false])
+  same('a saved draft keeps its form', parseDraft(saved)?.data.d.nombre, 'En este dispositivo')
+  const none = JSON.stringify({ ...draftData, base: null, changed: false })
+  same('a saved draft based on nothing', [parseDraft(none)?.base, parseDraft(none)?.changed], [null, false])
+  /* drafts from before 30 Nov 2026: changed, based on nothing */
+  const old = parseDraft(JSON.stringify(draftData))
+  same('an old draft (no base) counts as changed, based on nothing', [old?.base, old?.changed], [null, true])
+  same('an old draft, nothing sent: shown, with the message',
+    chooseOpening(old, null), { draft: { data: old!.data, base: null, changed: true }, replace: false })
+  same('an old draft, something sent: replaced by what was sent',
+    [chooseOpening(old, sentRow(T1)).replace, chooseOpening(old, sentRow(T1)).draft.data.d.nombre], [true, 'Lo enviado'])
+  /* after a send and after "Borrar todo" (what the page saves) */
+  const afterSend = parseDraft(JSON.stringify({ ...draftData, base: T2, changed: false }))
+  same('after a send: based on the new sent_at, not changed, shown as it is',
+    chooseOpening(afterSend, sentRow(T2)).draft, { data: afterSend!.data, base: T2, changed: false })
+  same('after a send: the step is finished', enviarDone(T2, false), true)
+  const cleared = parseDraft(JSON.stringify({ ...emptyCv(), base: T2, changed: true }))
+  const reopened = chooseOpening(cleared, sentRow(T2))
+  same('after "Borrar todo": the empty draft stays (what was sent does not come back)',
+    [reopened.draft.data, reopened.draft.changed, reopened.replace], [parseCv(JSON.stringify(emptyCv())), true, false])
+}
+
+/* ===========================================================================
+   When a step is finished (the step bar's Hecho)
+   =========================================================================== */
+{
+  const all = Object.fromEntries(DATO_KEYS.map((k) => [k, 'x']))
+  same('Paso 1: all seven fields', datosDone(all), true)
+  same('Paso 1: one missing', datosDone({ ...all, tel: '' }), false)
+  same('Paso 1: only spaces do not count', datosDone({ ...all, mail: '   ' }), false)
+  same('Paso 2: no periods', periodosDone([], HOY), false)
+  same('Paso 2: no gaps', periodosDone([per('2013-03', '2020-02'), per('2020-03', '')], HOY), true)
+  same('Paso 2: a gap', periodosDone([per('2013-03', '2020-01'), per('2020-03', '')], HOY), false)
+  same('Paso 2: a period without a start date', periodosDone([per('2013-03', ''), per('', '2014-01')], HOY), false)
+  const answers = Object.fromEntries(CARTA_KEYS.map((k) => [k, 'respuesta']))
+  same('Paso 3: all six answers', cartaDone(answers), true)
+  same('Paso 3: one missing', cartaDone({ ...answers, c6: ' ' }), false)
+  same('Paso 4: nothing sent', enviarDone(null, false), false)
+  same('Paso 4: sent, no changes', enviarDone(T1, false), true)
+  same('Paso 4: sent, changed since', enviarDone(T1, true), false)
+}
+
+/* ===========================================================================
+   Sizes, as the database counts them (migration 10)
+   =========================================================================== */
+{
+  same('the limits', [FIELD_MAX, DETALLE_MAX, ANSWER_MAX, CV_TEXT_MAX, CV_DATA_MAX], [200, 500, 4000, 100000, 300000])
+  same('text length: trimmed, in characters', cvTextLength('  \n é😀 \t'), 2)
+  /* jsonb's text form: ": " after keys and ", " between items; these
+     byte counts were checked against Postgres 16 (octet_length(x::jsonb::text)) */
+  same('jsonb bytes: empty object', jsonbTextBytes({}), 2)
+  same('jsonb bytes: object and list', jsonbTextBytes({ a: '1', b: ['x', 'y'] }), '{"a": "1", "b": ["x", "y"]}'.length)
+  same('jsonb bytes: accents are 2 bytes, emoji 4', jsonbTextBytes({ n: 'é😀' }), '{"n": ""}'.length + 6)
+  same('jsonb bytes: escapes', jsonbTextBytes({ n: 'a"b\n' }), '{"n": "a\\"b\\n"}'.length)
+  /* the longest text with the field limits: about 59 full periods reach 100,000 */
+  const full = (n: number): CvData => ({
+    d: Object.fromEntries(DATO_KEYS.map((k) => [k, 'x'.repeat(FIELD_MAX)])),
+    c: Object.fromEntries(CARTA_KEYS.map((k) => [k, 'x'.repeat(ANSWER_MAX)])),
+    per: Array.from({ length: n }, (_, i) => ({
+      desde: (1970 + i) + '-01', hasta: (1970 + i) + '-06', tipo: 'internado',
+      titulo: 'x'.repeat(FIELD_MAX), donde: 'x'.repeat(FIELD_MAX), ciudad: 'x'.repeat(FIELD_MAX),
+      detalle: 'x'.repeat(DETALLE_MAX),
+    })),
+  })
+  same('58 full periods fit the text limit', cvTextLength(cvText(full(58), HOY)) <= CV_TEXT_MAX, true)
+  same('60 full periods do not', cvTextLength(cvText(full(60), HOY)) <= CV_TEXT_MAX, false)
+  same('the data of a text at the limit fits the data limit', jsonbTextBytes(full(58)) <= CV_DATA_MAX, true)
 }
 
 /* ===========================================================================

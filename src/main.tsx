@@ -30,6 +30,7 @@ import AdminCliente from './pages/AdminCliente.tsx'
 import AdminClienteEstado from './pages/AdminClienteEstado.tsx'
 import AdminClienteExpediente from './pages/AdminClienteExpediente.tsx'
 import AdminClienteDocumentos from './pages/AdminClienteDocumentos.tsx'
+import AdminClienteCurriculum from './pages/AdminClienteCurriculum.tsx'
 import AdminNovedades from './pages/AdminNovedades.tsx'
 import AdminNovedadNueva from './pages/AdminNovedadNueva.tsx'
 import AdminNovedad from './pages/AdminNovedad.tsx'
@@ -84,7 +85,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/comunidad" element={<Navigate to="/novedades" replace />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/contacto" element={<Contacto />} />
-              <Route path="/curriculum" element={<Curriculum />} />
+              <Route path="/curriculum/*" element={<Curriculum />} />
 
               {/* Admins only: everyone else is sent to /novedades */}
               <Route element={<RequireAdmin />}>
@@ -94,6 +95,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/admin/clientes/:id/estado" element={<AdminClienteEstado />} />
                 <Route path="/admin/clientes/:id/expediente" element={<AdminClienteExpediente />} />
                 <Route path="/admin/clientes/:id/documentos" element={<AdminClienteDocumentos />} />
+                <Route path="/admin/clientes/:id/curriculum" element={<AdminClienteCurriculum />} />
                 {/* Any other address under a client: their hub */}
                 <Route path="/admin/clientes/:id/*" element={<AdminCliente />} />
                 <Route path="/admin/novedades" element={<AdminNovedades />} />

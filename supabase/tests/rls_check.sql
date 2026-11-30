@@ -1,5 +1,5 @@
 -- =============================================================================
--- RLS check: proves the access rules from migrations 1 to 9 work.
+-- RLS check: proves the access rules from migrations 1 to 10 work.
 -- =============================================================================
 -- Paste this whole file into Supabase's SQL Editor and press "Run".
 -- Run it after every migration, and again after any change to policies or
@@ -22,6 +22,10 @@
 --      For migration 9 it adds client H (paid, Baden-Württemberg), three
 --      Baden-Württemberg test posts, test comments, and a few test videos in
 --      the "news-videos" bucket (again only rows, no real content).
+--      For migration 10 it adds two test steps, "seen" rows and sent CVs
+--      for the test clients. To make some client-layer changes and one
+--      "seen" date older, it switches off their date trigger for a moment
+--      (only for the test users' own rows; it is on again straight away).
 --   3. Pretends to be each of them in turn, the same way the website would be
 --      after a login, and checks what they can and can't see or change.
 --   4. Deletes everything it created.
@@ -124,6 +128,9 @@ declare
   -- change a result: comments only on these test posts...
   comment_posts  uuid[];   -- n_bw, n_bw_draft, n_bw_future and n_all
   names          text[];
+  -- migration 10: two more test steps on B's checklist (Bayern, rls-test-route)
+  item_dot       uuid;   -- block 3: B's "aplica" without a note
+  item_reason    uuid;   -- block 4: B's row with only a reason (doesn't count)
   -- the 16 state codes (the same list as public.state_code in migration 1)
   states  text[] := array['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv',
                           'ni', 'nw', 'rp', 'sl', 'sn', 'st', 'sh', 'th'];
@@ -3319,6 +3326,494 @@ begin
   if cnt <> 0 then raise exception 'FAIL: deleting a post did not delete its comments'; end if;
   ok := ok + 1;
 
+  -- ===========================================================================
+  -- Migration 10: the new-note dot (expediente_seen, expediente_news()) and
+  -- the CV sent to the team (cv_submissions)
+  -- ===========================================================================
+  -- Used: clients B and G (both paid, Bayern, rls-test-route), client A
+  -- (FREE) and the admin, plus two new test steps on B's checklist. Every
+  -- check counts only these test users' rows, never a whole table, so real
+  -- clients' rows never change a result. First, as you (postgres), the
+  -- setup and the safety nets.
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  update public.profiles set plan = 'paid', main_state = 'by', route = 'rls-test-route' where id in (b, cg);
+  update public.profiles set plan = 'free', main_state = 'by', route = 'rls-test-route' where id = a;
+  update public.checklist_items set archived = false, block = 2 where id = item_active;
+  update public.checklist_items set archived = true where id = item_archived;
+  insert into public.checklist_items (code, state, route, title, block)
+    values ('rls-test-010', 'by', 'rls-test-route', 'Prueba del punto azul', 3)
+    returning id into item_dot;
+  insert into public.checklist_items (code, state, route, title, block)
+    values ('rls-test-011', 'by', 'rls-test-route', 'Prueba solo con motivo', 4)
+    returning id into item_reason;
+
+  -- The client layer of the test users, written from scratch: B has a note
+  -- (block 2, two hours ago), an explicit "aplica" without a note (block
+  -- 3, one hour ago), a row with only a reason (now: doesn't count), and
+  -- notes on an archived step and on another route (now: don't count). G
+  -- has a note (30 minutes ago), A (FREE) one too.
+  delete from public.client_item_settings where user_id in (a, b, cg);
+  delete from public.expediente_seen where user_id in (a, b, c, d, ce, cf, cg, ch, adm);
+  delete from public.cv_submissions  where user_id in (a, b, c, d, ce, cf, cg, ch, adm);
+  insert into public.client_item_settings (user_id, item_id, applies, reason, note) values
+    (b,  item_active,      null, null,           'Nota para el punto'),
+    (b,  item_dot,         true, null,           null),
+    (b,  item_reason,      null, 'Solo motivo',  null),
+    (b,  item_archived,    null, null,           'Nota en un paso archivado'),
+    (b,  item_other_route, null, null,           'Nota en otra ruta'),
+    (cg, item_active,      null, null,           'Nota de G'),
+    (a,  item_active,      null, null,           'Nota de A');
+  -- The database always sets updated_at to now(), and inside this test
+  -- "now" never moves. To have older changes, the tidy-up trigger is
+  -- switched off for these few updates of the test users' own rows only,
+  -- and on again straight away (if anything fails, the whole test is
+  -- undone, this included).
+  alter table public.client_item_settings disable trigger tidy_client_item_settings;
+  update public.client_item_settings set updated_at = now() - interval '2 hours'
+   where user_id = b and item_id = item_active;
+  update public.client_item_settings set updated_at = now() - interval '1 hour'
+   where user_id = b and item_id = item_dot;
+  update public.client_item_settings set updated_at = now() - interval '30 minutes'
+   where user_id in (cg, a) and item_id = item_active;
+  alter table public.client_item_settings enable trigger tidy_client_item_settings;
+
+  -- CHECK (migration 10): both tables have RLS on; on expediente_seen the
+  -- website may read, add sending only user_id, and change only seen_at
+  -- (which the database overwrites); no delete. Logged-out visitors have
+  -- no rights at all.
+  select count(*) into cnt from pg_class
+   where oid in ('public.expediente_seen'::regclass, 'public.cv_submissions'::regclass) and relrowsecurity;
+  if cnt <> 2 then raise exception 'FAIL: expediente_seen or cv_submissions has Row Level Security switched off'; end if;
+  if not (has_table_privilege('authenticated', 'public.expediente_seen', 'SELECT')
+      and has_column_privilege('authenticated', 'public.expediente_seen', 'user_id', 'INSERT')
+      and has_column_privilege('authenticated', 'public.expediente_seen', 'seen_at', 'UPDATE')) then
+    raise exception 'FAIL: the website lost a right it needs on expediente_seen';
+  end if;
+  if has_table_privilege('authenticated', 'public.expediente_seen', 'INSERT')       -- whole-table insert
+  or has_table_privilege('authenticated', 'public.expediente_seen', 'DELETE')
+  or has_table_privilege('authenticated', 'public.expediente_seen', 'TRUNCATE')
+  or has_column_privilege('authenticated', 'public.expediente_seen', 'seen_at', 'INSERT')
+  or has_column_privilege('authenticated', 'public.expediente_seen', 'user_id', 'UPDATE')
+  or has_any_column_privilege('anon', 'public.expediente_seen', 'SELECT, INSERT, UPDATE')
+  or has_table_privilege('anon', 'public.expediente_seen', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
+    raise exception 'FAIL: someone has more rights than needed on expediente_seen';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 10): on cv_submissions the website may read, delete
+  -- (the rules allow only admins), add sending user_id, body and data, and
+  -- change body and data. Never sent_at, never move a row. Logged-out
+  -- visitors have no rights at all.
+  if not (has_table_privilege('authenticated', 'public.cv_submissions', 'SELECT')
+      and has_table_privilege('authenticated', 'public.cv_submissions', 'DELETE')
+      and has_column_privilege('authenticated', 'public.cv_submissions', 'user_id', 'INSERT')
+      and has_column_privilege('authenticated', 'public.cv_submissions', 'body', 'INSERT')
+      and has_column_privilege('authenticated', 'public.cv_submissions', 'data', 'INSERT')
+      and has_column_privilege('authenticated', 'public.cv_submissions', 'body', 'UPDATE')
+      and has_column_privilege('authenticated', 'public.cv_submissions', 'data', 'UPDATE')) then
+    raise exception 'FAIL: the website lost a right it needs on cv_submissions';
+  end if;
+  if has_table_privilege('authenticated', 'public.cv_submissions', 'INSERT')       -- whole-table insert
+  or has_table_privilege('authenticated', 'public.cv_submissions', 'UPDATE')       -- whole-table update
+  or has_table_privilege('authenticated', 'public.cv_submissions', 'TRUNCATE')
+  or has_column_privilege('authenticated', 'public.cv_submissions', 'sent_at', 'INSERT')
+  or has_column_privilege('authenticated', 'public.cv_submissions', 'sent_at', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.cv_submissions', 'user_id', 'UPDATE')
+  or has_any_column_privilege('anon', 'public.cv_submissions', 'SELECT, INSERT, UPDATE')
+  or has_table_privilege('anon', 'public.cv_submissions', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
+    raise exception 'FAIL: someone has more rights than needed on cv_submissions';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 10): the rules: expediente_seen read, add, change (no
+  -- delete); cv_submissions read, add, change, delete
+  select string_agg(cmd, ',' order by cmd) into txt from pg_policies
+   where schemaname = 'public' and tablename = 'expediente_seen';
+  if txt is distinct from 'INSERT,SELECT,UPDATE' then
+    raise exception 'FAIL: expediente_seen has the rules "%" instead of INSERT,SELECT,UPDATE', txt;
+  end if;
+  select string_agg(cmd, ',' order by cmd) into txt from pg_policies
+   where schemaname = 'public' and tablename = 'cv_submissions';
+  if txt is distinct from 'DELETE,INSERT,SELECT,UPDATE' then
+    raise exception 'FAIL: cv_submissions has the rules "%" instead of DELETE,INSERT,SELECT,UPDATE', txt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 10): the database sets the dates itself, through
+  -- these triggers, on every add and every change
+  select string_agg(t.tgrelid::regclass::text || ':' || t.tgname || '=' || t.tgfoid::regproc::text, ','
+                    order by t.tgrelid::regclass::text) into txt
+    from pg_trigger t
+   where t.tgrelid in ('public.expediente_seen'::regclass, 'public.cv_submissions'::regclass)
+     and not t.tgisinternal
+     and (t.tgtype & 2) <> 0       -- BEFORE
+     and (t.tgtype & 4) <> 0       -- on INSERT
+     and (t.tgtype & 16) <> 0;     -- on UPDATE
+  if txt is distinct from 'cv_submissions:tidy_cv_submission=private.tidy_cv_submission,'
+                          'expediente_seen:set_seen_at=private.set_seen_at' then
+    raise exception 'FAIL: the date triggers of migration 10 are "%"', txt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 10): who may run which function. expediente_news()
+  -- runs with the caller's rights (not SECURITY DEFINER), has an empty
+  -- fixed search_path and takes no arguments; logged-in users may run it,
+  -- PUBLIC and logged-out visitors may not. Nobody may run the two new
+  -- trigger functions directly.
+  select count(*) into cnt from pg_proc p
+   where p.oid = 'public.expediente_news()'::regprocedure
+     and not p.prosecdef
+     and p.pronargs = 0
+     and p.proconfig @> array['search_path=""'];
+  if cnt <> 1 then
+    raise exception 'FAIL: public.expediente_news() is SECURITY DEFINER, takes arguments, or has no empty search_path';
+  end if;
+  if not has_function_privilege('authenticated', 'public.expediente_news()', 'EXECUTE') then
+    raise exception 'FAIL: logged-in users may not run public.expediente_news()';
+  end if;
+  select count(*) into cnt
+    from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+   where p.oid = 'public.expediente_news()'::regprocedure
+     and x.privilege_type = 'EXECUTE'
+     and x.grantee in (0, 'anon'::regrole::oid);   -- 0 = PUBLIC
+  if cnt <> 0 or has_function_privilege('anon', 'public.expediente_news()', 'EXECUTE') then
+    raise exception 'FAIL: PUBLIC or logged-out visitors may run public.expediente_news()';
+  end if;
+  select count(*) into cnt
+    from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+   where p.oid in ('private.set_seen_at()'::regprocedure, 'private.tidy_cv_submission()'::regprocedure)
+     and x.privilege_type = 'EXECUTE'
+     and x.grantee in (0, 'anon'::regrole::oid, 'authenticated'::regrole::oid);
+  if cnt <> 0 then
+    raise exception 'FAIL: PUBLIC, logged-out or logged-in users may run a trigger function of migration 10';
+  end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 10, as CLIENT B (paid, Bayern, rls-test-route)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: with no "seen" row, everything counts: the newest change wins
+  -- (the "aplica" without a note, block 3). The row with only a reason,
+  -- the archived step and the other route don't count, although newer.
+  select count(*), min(n.item_id::text), min(n.block) into cnt, txt, rc from public.expediente_news() n;
+  if cnt <> 1 or txt <> item_dot::text or rc <> 3 then
+    raise exception 'FAIL: expediente_news() for B gave % rows (%, block %) instead of the block-3 test step', cnt, txt, rc;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't send their own date, nor add a row for G
+  begin
+    insert into public.expediente_seen (user_id, seen_at) values (b, now() - interval '1 day');
+    raise exception 'FAIL: client B sent their own seen_at';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.expediente_seen (user_id) values (cg);
+    raise exception 'FAIL: client B added a seen row for client G';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: B adds their own row the way the website does (only user_id);
+  -- the database sets the date to now
+  insert into public.expediente_seen (user_id) values (b);
+  select count(*) into cnt from public.expediente_seen where user_id = b and seen_at = now();
+  if cnt <> 1 then raise exception 'FAIL: client B''s seen row has no date set by the database'; end if;
+  ok := ok + 1;
+
+  -- CHECK: once seen, nothing is new (every counted change is older)
+  select count(*) into cnt from public.expediente_news();
+  if cnt <> 0 then raise exception 'FAIL: after seeing, expediente_news() for B still gives % rows', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: faking seen_at in a change: the database writes now() instead
+  update public.expediente_seen set seen_at = '2099-01-01' where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: client B could not change their own seen row'; end if;
+  select count(*) into cnt from public.expediente_seen where user_id = b and seen_at = now();
+  if cnt <> 1 then raise exception 'FAIL: client B set their own seen_at'; end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't move their row to G, can't delete it, and reads only
+  -- their own among the test users' rows
+  begin
+    update public.expediente_seen set user_id = cg where user_id = b;
+    raise exception 'FAIL: client B moved their seen row';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.expediente_seen where user_id = b;
+    raise exception 'FAIL: client B deleted their seen row';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- An older "seen" date, set by you (postgres) with the trigger switched
+  -- off for this one row: 90 minutes ago
+  reset role;
+  alter table public.expediente_seen disable trigger set_seen_at;
+  update public.expediente_seen set seen_at = now() - interval '90 minutes' where user_id = b;
+  alter table public.expediente_seen enable trigger set_seen_at;
+  -- ...and G's row, seen now
+  insert into public.expediente_seen (user_id) values (cg);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: only changes AFTER the seen date count: the "aplica" (one hour
+  -- ago) does, the note (two hours ago) doesn't
+  select count(*), min(n.item_id::text) into cnt, txt from public.expediente_news() n;
+  if cnt <> 1 or txt <> item_dot::text then
+    raise exception 'FAIL: with an older seen date, expediente_news() for B gave % rows instead of the block-3 test step', cnt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK: G's seen row is invisible to B, and B can't change it
+  select count(*) into cnt from public.expediente_seen where user_id in (a, c, d, ce, cf, cg, ch, adm);
+  if cnt <> 0 then raise exception 'FAIL: client B reads % seen rows of other test users', cnt; end if;
+  update public.expediente_seen set seen_at = now() where user_id = cg;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B changed client G''s seen row'; end if;
+  ok := ok + 1;
+
+  -- CHECK: the dot follows B's CURRENT plan, state and route: nothing when
+  -- B is free, has another state, or has no route (set by you, then put back)
+  for s in select unnest(array['free', 'state', 'route']) loop
+    reset role;
+    if s = 'free'  then update public.profiles set plan = 'free' where id = b; end if;
+    if s = 'state' then update public.profiles set main_state = 'th' where id = b; end if;
+    if s = 'route' then update public.profiles set route = null where id = b; end if;
+    set local role authenticated;
+    select count(*) into cnt from public.expediente_news();
+    if cnt <> 0 then raise exception 'FAIL: expediente_news() for B gives % rows when B''s % changed', cnt, s; end if;
+    reset role;
+    update public.profiles set plan = 'paid', main_state = 'by', route = 'rls-test-route' where id = b;
+    set local role authenticated;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK (cv_submissions): B sends the way the website does (user_id,
+  -- body, data). The database trims the text and sets the date.
+  insert into public.cv_submissions (user_id, body, data)
+    values (b, E'  === DATOS PARA MI CURRICULUM ALEMAN ===\nNombre completo: José \n\n', '{"d": {}, "per": [], "c": {}}');
+  select count(*) into cnt from public.cv_submissions
+   where user_id = b and sent_at = now()
+     and body = E'=== DATOS PARA MI CURRICULUM ALEMAN ===\nNombre completo: José';
+  if cnt <> 1 then raise exception 'FAIL: client B''s CV text was not trimmed, or has no date set by the database'; end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't send the date, a second row, or a row for G
+  begin
+    insert into public.cv_submissions (user_id, body, data, sent_at) values (cg, 'x', '{}', '2000-01-01');
+    raise exception 'FAIL: client B sent sent_at';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.cv_submissions (user_id, body, data) values (b, 'otra vez', '{}');
+    raise exception 'FAIL: client B has two CV rows';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.cv_submissions (user_id, body, data) values (cg, 'texto de B', '{}');
+    raise exception 'FAIL: client B sent a CV for client G';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: B replaces their text and data; sent_at is set again by the
+  -- database; B can't change sent_at or move the row
+  update public.cv_submissions set body = 'Texto nuevo', data = '{"d": {"nombre": "José"}}' where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: client B could not replace their CV'; end if;
+  select count(*) into cnt from public.cv_submissions
+   where user_id = b and body = 'Texto nuevo' and data ->> 'd' is not null and sent_at = now();
+  if cnt <> 1 then raise exception 'FAIL: client B''s replaced CV is wrong'; end if;
+  begin
+    update public.cv_submissions set sent_at = '2000-01-01' where user_id = b;
+    raise exception 'FAIL: client B changed sent_at';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.cv_submissions set user_id = cg where user_id = b;
+    raise exception 'FAIL: client B moved their CV row';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: the limits: text 1 to 100,000 characters after trimming; data
+  -- an object of at most 300,000 bytes as text
+  for s in select unnest(array['empty', 'long', 'array', 'big']) loop
+    begin
+      case s
+        when 'empty' then update public.cv_submissions set body = E' \n\t ' where user_id = b;
+        when 'long'  then update public.cv_submissions set body = repeat('x', 100001) where user_id = b;
+        when 'array' then update public.cv_submissions set data = '[]' where user_id = b;
+        when 'big'   then update public.cv_submissions set data = jsonb_build_object('d', repeat('é', 150000)) where user_id = b;
+      end case;
+      raise exception 'FAIL: cv_submissions accepted a % value', s;
+    exception when check_violation then null;
+    end;
+  end loop;
+  update public.cv_submissions set body = repeat('x', 100000), data = jsonb_build_object('d', repeat('x', 299990))
+   where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: cv_submissions refused a text and data within the limits'; end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't delete their own CV (only admins delete)
+  delete from public.cv_submissions where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B deleted their own CV'; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 10, as CLIENT G (paid, same state and route as B)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cg, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: G's dot is about G's own client layer only: G has seen it all,
+  -- so nothing, although B's change on the same checklist is newer
+  select count(*) into cnt from public.expediente_news();
+  if cnt <> 0 then raise exception 'FAIL: expediente_news() for G gives % rows', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: G sends their own CV, reads only their own among the test
+  -- users' rows, and can't change or delete B's
+  insert into public.cv_submissions (user_id, body, data) values (cg, 'Texto de G', '{}');
+  select count(*) into cnt from public.cv_submissions where user_id in (a, b, c, d, ce, cf, cg, ch, adm);
+  if cnt <> 1 then raise exception 'FAIL: client G reads % CV rows of the test users instead of 1', cnt; end if;
+  select count(*) into cnt from public.cv_submissions where user_id = b;
+  if cnt <> 0 then raise exception 'FAIL: client G reads client B''s CV'; end if;
+  update public.cv_submissions set body = 'hackeado' where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client G changed client B''s CV'; end if;
+  delete from public.cv_submissions where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client G deleted client B''s CV'; end if;
+  select count(*) into cnt from public.expediente_seen where user_id in (a, b, c, d, ce, cf, ch, adm);
+  if cnt <> 0 then raise exception 'FAIL: client G reads % seen rows of other test users', cnt; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 10, as CLIENT A (FREE)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: a free client gets no dot (although they have an unseen note),
+  -- can't send a CV and reads none
+  select count(*) into cnt from public.expediente_news();
+  if cnt <> 0 then raise exception 'FAIL: expediente_news() gives free client A % rows', cnt; end if;
+  begin
+    insert into public.cv_submissions (user_id, body, data) values (a, 'Texto de A', '{}');
+    raise exception 'FAIL: free client A sent a CV';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into cnt from public.cv_submissions where user_id in (a, b, c, d, ce, cf, cg, ch, adm);
+  if cnt <> 0 then raise exception 'FAIL: free client A reads % CV rows', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: a client who stops paying no longer reads or changes their CV
+  reset role;
+  update public.profiles set plan = 'free' where id = cg;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cg, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into cnt from public.cv_submissions where user_id = cg;
+  if cnt <> 0 then raise exception 'FAIL: client G, now free, still reads their CV'; end if;
+  update public.cv_submissions set body = 'x' where user_id = cg;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client G, now free, changed their CV'; end if;
+  reset role;
+  update public.profiles set plan = 'paid' where id = cg;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 10, as a LOGGED-OUT visitor (anon)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+
+  -- CHECK: a logged-out visitor can't run expediente_news() and can't read
+  -- or write either table
+  begin
+    perform * from public.expediente_news();
+    raise exception 'FAIL: a logged-out visitor can run expediente_news()';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into cnt from public.expediente_seen;
+    raise exception 'FAIL: a logged-out visitor can read expediente_seen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into cnt from public.cv_submissions;
+    raise exception 'FAIL: a logged-out visitor can read cv_submissions';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.cv_submissions (user_id, body, data) values (b, 'x', '{}');
+    raise exception 'FAIL: a logged-out visitor sent a CV';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 10, as the ADMIN
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: the admin's expediente_news() is about the admin only (nothing),
+  -- never about a client
+  select count(*) into cnt from public.expediente_news();
+  if cnt <> 0 then raise exception 'FAIL: expediente_news() gives the admin % rows', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: the admin reads the test clients' seen rows and CVs
+  select count(*) into cnt from public.expediente_seen where user_id in (b, cg);
+  if cnt <> 2 then raise exception 'FAIL: admin reads % test seen rows instead of 2', cnt; end if;
+  select count(*) into cnt from public.cv_submissions where user_id in (b, cg);
+  if cnt <> 2 then raise exception 'FAIL: admin reads % test CV rows instead of 2', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: the admin can't write a client's CV or seen row
+  update public.cv_submissions set body = 'del admin' where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: admin changed client B''s CV'; end if;
+  begin
+    insert into public.cv_submissions (user_id, body, data) values (a, 'del admin', '{}');
+    raise exception 'FAIL: admin sent a CV for client A';
+  exception when insufficient_privilege then null;
+  end;
+  update public.expediente_seen set seen_at = now() where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: admin changed client B''s seen row'; end if;
+  ok := ok + 1;
+
+  -- CHECK: the admin deletes B's CV; G's stays
+  delete from public.cv_submissions where user_id = b;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not delete client B''s CV'; end if;
+  select count(*) into cnt from public.cv_submissions where user_id in (b, cg);
+  if cnt <> 1 then raise exception 'FAIL: after deleting, admin reads % test CV rows instead of 1', cnt; end if;
+  ok := ok + 1;
+
   -- ---------------------------------------------------------------------------
   -- Clean up, as you (postgres) again
   -- ---------------------------------------------------------------------------
@@ -3326,7 +3821,7 @@ begin
   perform set_config('request.jwt.claims', '', true);
 
   -- Deleting the logins also deletes their profiles, progress and posts.
-  delete from auth.users where id in (a, b, c, d, ce, cf, cg, ch, adm);  -- and their client layer, details, dudas and comments
+  delete from auth.users where id in (a, b, c, d, ce, cf, cg, ch, adm);  -- and their client layer, details, dudas, comments, seen rows and CVs
   delete from public.news_posts where title like '[rls-test]%';  -- and their attachment rows and comments
   delete from storage.objects where bucket_id = 'news-videos' and name = any (video_files);
   delete from storage.objects where bucket_id = 'news-files' and name = any (test_files || thumb_files);
@@ -3362,6 +3857,8 @@ begin
               or post_id in (n_bw, n_bw_draft, n_bw_future))
        + (select count(*) from storage.objects
            where bucket_id = 'news-videos' and name = any (video_files))
+       + (select count(*) from public.expediente_seen where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.cv_submissions where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
     into cnt;
   if cnt <> 0 then raise exception 'FAIL: % test rows were left behind', cnt; end if;
   ok := ok + 1;

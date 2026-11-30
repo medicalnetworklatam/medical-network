@@ -1,8 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import SessionButton from './SessionButton.tsx'
 import CalendarPreview from './CalendarPreview.tsx'
 import { useProfile } from '../lib/profile.ts'
+import { useAuth } from '../lib/auth.ts'
+import { supabase } from '../lib/supabase.ts'
+import { newsPath, type ExpedienteNews } from '../lib/expediente.ts'
+import { loadNews, NewsContext, saveSeen } from '../lib/expedienteNews.ts'
 import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './AreaLayout.module.css'
 
@@ -35,13 +39,45 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
      moving to another page. */
   const [menuOpen, setMenuOpen] = useState(false)
 
+  /* The new-note dot (DECISIONS.md, 30 Nov 2026): one small question to
+     the database per page, only for paid clients with a state (the
+     database also checks the route and decides what is new). A failed
+     question just shows no dot. */
+  const { session } = useAuth()
+  const userId = session?.user.id ?? null
+  const askNews = !!supabase && !!userId && profile?.plan === 'paid' && !!profile.main_state
+  const [news, setNews] = useState<ExpedienteNews | null>(null)
+  /* Mi expediente marked it seen: no dot, and an answer arriving later is
+     ignored (its effect is cleaned up) */
+  const [seenNow, setSeenNow] = useState(false)
+  useEffect(() => {
+    if (!askNews || seenNow || !supabase) return
+    let cancelled = false
+    loadNews(supabase).then(
+      (found) => { if (!cancelled) setNews(found) },
+      () => { /* no dot */ },
+    )
+    return () => { cancelled = true }
+  }, [askNews, userId, seenNow])
+  const markSeen = useCallback(() => {
+    if (seenNow || !supabase || !userId) return
+    setSeenNow(true)
+    // If saving fails, the dot simply comes back on the next page
+    saveSeen(supabase, userId).catch(() => {})
+  }, [seenNow, userId])
+  const newsState = useMemo(
+    () => ({ news: askNews && !seenNow ? news : null, markSeen }),
+    [askNews, seenNow, news, markSeen],
+  )
+  const hasNews = newsState.news !== null
+
   /* The link to the state's chat: "Chat de Bayern", or just "Chat" */
   const chatLabel = name ? <>Chat de <span lang="de">{name}</span></> : 'Chat'
   /* The floating chat link: not on the chat itself */
   const showFab = current !== 'chat'
 
   /* A row of the column; the current page's row is marked */
-  function row(page: AreaPage, to: string, label: ReactNode) {
+  function row(page: AreaPage, to: string, label: ReactNode, dot = false) {
     const isCurrent = page === current
     return (
       <Link
@@ -49,6 +85,7 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
         to={to} aria-current={isCurrent ? 'page' : undefined}
       >
         <span>{label}</span>
+        {dot && <NewsDot />}
       </Link>
     )
   }
@@ -69,13 +106,15 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
             onClick={() => setMenuOpen((open) => !open)}
           >
             <span>Menú</span>
+            {hasNews && <NewsDot />}
             <span className={styles.menuBtnIcon} aria-hidden="true"></span>
           </button>
         </div>
 
         <div className={styles.menuBody} id="area-menu">
           {row('novedades', '/novedades', 'Novedades')}
-          {row('expediente', '/expediente', 'Mi expediente')}
+          {/* With something new: straight to the newest changed step */}
+          {row('expediente', newsState.news ? newsPath(newsState.news) : '/expediente', 'Mi expediente', hasNews)}
           {row('documentos', '/documentos', 'Mis documentos')}
           {/* Shown to the same people as Mis documentos: everyone; free
               accounts get the page's own message */}
@@ -101,7 +140,9 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
 
       {/* Right: the page itself (its own <main>) */}
       <div className={styles.content + (showFab ? ' ' + styles.hasFab : '')}>
-        {children}
+        <NewsContext.Provider value={newsState}>
+          {children}
+        </NewsContext.Provider>
       </div>
 
       {/* Phone only: floating link to the state's chat */}
@@ -111,5 +152,16 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
         </Link>
       )}
     </div>
+  )
+}
+
+/** The new-note dot, in Para ti, with its words for screen readers (the dot
+    is never the only signal) */
+function NewsDot() {
+  return (
+    <>
+      <span className={styles.newsDot} aria-hidden="true" />
+      <span className="sr-only"> · Nueva nota del equipo</span>
+    </>
   )
 }

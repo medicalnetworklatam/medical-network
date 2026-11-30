@@ -1,16 +1,25 @@
 /* ------------------------------------------------------------------
    The CV and cover letter tool (Curriculum.tsx). The title cell, the
-   small labels, the buttons, the notice cell and the confirmation strip
+   small labels, the buttons, the error cell and the confirmation strip
    come from Comunidad.module.css, "← Mi expediente" from
    Novedades.module.css; this file has the page's own cells. Fonts and
    colour tokens come from src/styles/redesign.css (never a hard-coded
    colour).
 
-   Wide (desktop, iPad landscape):  each step is a row of ruled cells:
-              its head on the left (PASO 1 / mis datos. and the text) |
-              its fields, periods and buttons on the right.
-   Narrow (phone, iPad, a small window): the same cells, one
-              above the other.
+   Redesigned on 30 Nov 2026 (DECISIONS.md, "The CV page redesigned"):
+   one step per screen, one column read from top to bottom (about 760px,
+   like Comunidad), every label above its field.
+
+   Colours, within the five meanings:
+   - black cells with cream text (--paper / --ink, 18.6:1) for each
+     step's heading and for the step bar. On this page black cells mark
+     headings too: an exception to "errors are inverted black cells".
+   - Para ti (cream text, 5.45:1) for the step the client is on
+   - Hecho (black text, 9.76:1) for finished steps, "Sin huecos", the
+     covered months, "Guardado en este dispositivo" and what was sent
+   - Alerta (cream text, 5.39:1) only for the missing months
+   Words and marks (✓, "completo", the labels) always say the same, so
+   colour never carries the meaning alone.
 
    Rule for this file: the site loads every page's CSS at once, so
    nothing here may target html, body, * or :root directly.
@@ -27,17 +36,132 @@
   font-weight: inherit;
 }
 
+/* The one readable column */
 .form {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+@container area-main (min-width: 820px) {
+  .form { border-inline: 1px solid var(--rule); }
 }
 
-/* The intro under the title */
+/* "Reintentar", on the inverted error cell */
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-grotesk);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.retry-btn:hover { background: var(--ink); color: var(--accent); }
+.retry-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- The step bar: four black cells ---------- */
+.step-bar {
+  container-type: inline-size;
+  --rule-dark: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+}
+.step-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step-list > li { min-width: 0; }
+.step-list > li + li { border-left: 1px solid var(--rule-dark); }
+/* Narrow: two by two */
+@container (max-width: 520px) {
+  .step-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step-list > li:nth-child(3) { border-left: 0; }
+  .step-list > li:nth-child(n + 3) { border-top: 1px solid var(--rule-dark); }
+}
+.step-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 6px 8px;
+  height: 100%;
+  min-height: 64px;
+  padding: 12px clamp(12px, 2vw, 20px);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: background-color .15s ease;
+}
+.step-link:not(.is-current):not(.is-done):hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.step-link:hover .step-link-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+}
+/* a ring inside the cell, in the cell's text colour */
+.step-link:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.step-num {
+  font-family: var(--font);
+  font-size: 26px;
+  line-height: 1;
+}
+/* the number on top (with the ✓ at its right), the name under it */
+.step-num { grid-column: 1; grid-row: 1; }
+.step-link-name { grid-column: 1 / -1; grid-row: 2; overflow-wrap: break-word; min-width: 0; }
+.step-check { grid-column: 2; grid-row: 1; }
+/* The step the client is on: Para ti (wins over Hecho) */
+.step-link.is-current {
+  background: var(--para-ti);
+  color: var(--on-para-ti);
+}
+/* Finished steps: Hecho */
+.step-link.is-done {
+  background: var(--hecho);
+  color: var(--on-hecho);
+}
+.step-link.is-done:hover { background: var(--hecho-hover); }
+
+/* ---------- Notices: ruled cells ---------- */
+/* "Tienes cambios en este dispositivo que aún no has enviado." */
+.notice,
+.sent {
+  margin: 0;
+  padding: 16px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+/* "Enviado al equipo MNL el …": Hecho while the form is what was sent */
+.sent.is-hecho {
+  background: var(--hecho);
+  color: var(--on-hecho);
+}
+
+/* The intro on step 1 */
 .cover {
   padding: clamp(20px, 2.4vw, 32px) var(--gutter);
   border-bottom: 1px solid var(--rule);
 }
-.cover:focus { outline: none; }
 .cover-text {
   margin: 0;
   max-width: 62ch;
@@ -45,21 +169,21 @@
   line-height: 1.5;
 }
 
-/* ---------- A step: head | body ---------- */
+/* ---------- A step ---------- */
 .step {
-  display: grid;
-  grid-template-columns: minmax(260px, 24rem) minmax(0, 1fr);
-  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
 }
-/* the head's line runs down the whole step */
-.step-head { border-right: 1px solid var(--rule); }
-.step-body { min-width: 0; }
 
+/* Its heading: a black cell, "PASO 1" over "mis datos.", then the
+   owner's explanation */
 .step-head {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: clamp(22px, 2.4vw, 36px) var(--gutter);
+  background: var(--paper);
+  color: var(--ink);
 }
 .step-title {
   display: flex;
@@ -68,6 +192,8 @@
   gap: 10px;
   margin: 0;
 }
+.step-title:focus { outline: none; }
+.step-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 /* "mis datos.": big, bold, lowercase, ending with a full stop */
 .step-name {
   font-family: var(--font);
@@ -81,34 +207,23 @@
 .step-text {
   margin: 0;
   max-width: 62ch;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
-/* ---------- Fields: ruled cells ----------
-   Each cell draws its own right and bottom line; the wrapper hides the
-   lines on the outer edges (so an empty spot at the end of the last row
-   stays empty). */
-.grid-wrap {
-  overflow: hidden;
-  border-bottom: 1px solid var(--rule);
+/* ---------- Fields: one under another, each a ruled cell ---------- */
+.fields {
+  display: flex;
+  flex-direction: column;
 }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  margin: 0 -1px -1px 0;
-}
-.grid-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .field {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
   padding: 16px var(--gutter) 18px;
-  border-right: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
-.field-full { grid-column: 1 / -1; }
 
 .field-label {
   font-size: 12px;
@@ -142,7 +257,7 @@
 .input::placeholder,
 .textarea::placeholder { color: color-mix(in srgb, var(--accent) 72%, transparent); }
 .textarea {
-  min-height: 120px;
+  min-height: 140px;
   padding: 12px 14px;
   line-height: 1.5;
   resize: vertical;
@@ -179,18 +294,8 @@
 .input::-webkit-date-and-time-value { text-align: left; }
 
 /* ---------- Periods ---------- */
-/* Two fields per row (one on narrow screens), so the month fields and
-   the longest period type ("Año práctico / internado / rural") fit */
-.period {
-  container-name: cv-period;
-  container-type: inline-size;
-  border-bottom: 1px solid var(--rule);
-}
-.period .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@container cv-period (max-width: 520px) {
-  .period .grid { grid-template-columns: minmax(0, 1fr); }
-}
-.period .grid-wrap { border-bottom: 0; }
+.period { border-bottom: 2px solid var(--accent); }
+.period .field:last-child { border-bottom: 0; }
 /* "PERIODO 1" | Quitar */
 .period-top {
   display: flex;
@@ -211,7 +316,7 @@
   color: color-mix(in srgb, var(--accent) 72%, transparent);
 }
 
-/* Buttons in a row, with the "Guardado…" / "Copiado…" note */
+/* Buttons in a row */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -220,27 +325,11 @@
   padding: 16px var(--gutter);
   border-bottom: 1px solid var(--rule);
 }
-.saved {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  color: color-mix(in srgb, var(--accent) 72%, transparent);
-}
-/* "Guardado en este dispositivo" and "Copiado — …": a small Hecho chip
-   while shown, like "Guardado." on the admin screens. "Selecciona el
-   texto y cópialo a mano" stays plain (an instruction, not a success). */
-.saved.is-done {
-  padding: 6px 10px;
-  background: var(--hecho);
-  color: var(--on-hecho);       /* black, 9.76:1 */
-}
 
 /* ---------- The gap check ---------- */
-/* A notice is a ruled cell. Colour with meaning (DECISIONS.md, 21 Nov
-   2026, late; places approved by Ivan on 30 Nov 2026): "Te faltan meses"
-   is Alerta (careful, this can go wrong: a gap stops the expediente; it
-   isn't a site error, so it isn't an inverted cell), "Sin huecos" is
-   Hecho. Their words say the same, so colour never carries it alone. */
+/* A notice is a ruled cell. "Te faltan meses" is Alerta (careful, this
+   can go wrong: a gap stops the expediente; it isn't a site error, so it
+   isn't an inverted cell), "Sin huecos" is Hecho. */
 .check {
   padding: 18px var(--gutter);
   border-bottom: 1px solid var(--rule);
@@ -310,34 +399,39 @@
   padding: 14px var(--gutter);
   border-bottom: 1px solid var(--rule);
 }
+.live { padding: 0 var(--gutter); }
+.live > p { margin-block: 16px; }
 
-.output {
+/* ---------- "Anterior" | the save note | "Siguiente" ---------- */
+.pager a {
+  gap: 8px;
+  text-decoration: none;
+}
+.pager {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 18px var(--gutter);
   border-bottom: 1px solid var(--rule);
 }
-.output[hidden] { display: none; }
-.output-text {
-  min-height: 300px;
-  font-size: 14px;
-  line-height: 1.6;
-  font-variant-numeric: tabular-nums;
-}
-.output-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.note {
-  margin: 0;
-  padding: 16px var(--gutter) 20px;
-  max-width: calc(68ch + 2 * var(--gutter));
-  font-size: 14px;
-  line-height: 1.5;
+.saved {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .06em;
   color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+/* "Guardado en este dispositivo": a small Hecho chip while shown */
+.saved.is-done {
+  padding: 6px 10px;
+  background: var(--hecho);
+  color: var(--on-hecho);       /* black, 9.76:1 */
+}
+/* Phone: the two buttons on one line, the note under them */
+@container area-main (max-width: 520px) {
+  .saved { order: 3; flex-basis: 100%; text-align: center; }
+  .saved:empty { display: none; }
 }
 
 /* ---------- Footer ---------- */
@@ -350,19 +444,6 @@
 .footer p { margin: 0; }
 .footer b { color: var(--accent); }
 
-/* ---------- Narrow: one column ----------
-   Decided by the width beside the dark column (Comunidad's .main, named
-   area-main), not the screen's */
-@container area-main (max-width: 980px) {
-  .step { display: block; }
-  .step-head {
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-}
-
-/* ---------- Phone ---------- */
-@media (max-width: 700px) {
-  .step-text { font-size: 15px; }
-  .output-text { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  .step-link { transition: none; }
 }

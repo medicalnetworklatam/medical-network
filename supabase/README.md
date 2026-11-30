@@ -15,7 +15,8 @@ and Claude Code never connects to Supabase.
 | `migrations/20261120120000_checklist_templates.sql` | **Migration 7.** The checklist built from the owner's templates: the four routes, new step fields on `checklist_items`, and the tables `checklist_templates`, `client_item_settings` (the client layer), `client_details` and `client_dudas` ("Mis dudas"), with their rules. Run it **once**, after migration 6. |
 | `migrations/20261121200000_client_documents.sql` | **Migration 8.** "Mis documentos": the table `client_documents` and the private storage bucket `client-files` (PDF only, 10 MB), with their rules. Run it **once**, after migration 7. |
 | `migrations/20261130120000_news_videos_comments.sql` | **Migration 9.** Videos in Novedades posts (kind `video` in `news_attachments` and the private storage bucket `news-videos`, MP4 and MOV, 50 MB) and comments under Novedades posts (the table `news_comments`), with their rules. Comments count towards the posting speed limit. Run it **once**, after migration 8. |
-| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 12). Never edit these by hand. |
+| `migrations/20261130130000_expediente_seen_cv_submissions.sql` | **Migration 10.** The blue dot on "Mi expediente" (the table `expediente_seen` and the function `expediente_news()`, which takes no arguments) and the CV text a client sends to the MNL team (the table `cv_submissions`, with the form's data), with their rules. Run it **once**, after migration 9. |
+| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 13). Never edit these by hand. |
 | `tests/rls_check.sql` | **The RLS test.** Proves that clients can't see or change each other's data and that admins can do their job. Run it as often as you like. |
 | `templates/` | **Login emails and settings.** The Spanish invite and reset-password emails, plus the guide (`templates/README.md`) to the URL, password and email settings that logins need. |
 
@@ -81,7 +82,7 @@ run it again.
 "Unrestricted". `profiles` has the columns `first_name` and `last_names`
 and no `full_name`.
 
-Then **run the RLS test again** (section 11). It should still end with
+Then **run the RLS test again** (section 12). It should still end with
 `ALL RLS TESTS PASSED`.
 
 ## 3. Apply migration 3 (once)
@@ -93,7 +94,7 @@ Migration 3 makes these changes:
   can read. Admins still read every item.
 - **`is_admin`:** it can no longer be changed through the website, by
   anyone, admins included. It changes only here in the SQL Editor, by user ID
-  (see section 10). Admins keep changing plan, state and route from the admin
+  (see section 11). Admins keep changing plan, state and route from the admin
   screens.
 - A new private helper, `my_route()`, gives the checklist rule the user's own
   route (like `my_state()` does for news).
@@ -111,7 +112,7 @@ Steps:
 unit). Send me the message. If it says something **"already exists"**,
 migration 3 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Before real clients use the checklist:** every paid client needs both a
@@ -191,7 +192,7 @@ The one result row must say `rls_was_on` = **true**, `left_behind` =
 **false** and `website_cannot_run_it` = **true**. If any of the three is
 different, send me the row.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 ## 5. Apply migration 5 (once)
@@ -226,7 +227,7 @@ Steps:
 unit, the storage part included). Send me the message. If it says something
 **"already exists"**, migration 5 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the bucket and the rules** with these three queries (each in a new
@@ -300,7 +301,7 @@ unit). Send me the message. If it says **"column "thumb_path" of relation
 "news_attachments" already exists"**, migration 6 was already applied.
 Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -410,7 +411,7 @@ unit). Send me the message. If it says **"relation "checklist_templates"
 already exists"** or **"duplicate key value … routes_pkey"**, migration 7
 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -519,7 +520,7 @@ Steps:
 unit). Send me the message. If it says **"relation "client_documents"
 already exists"**, migration 8 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -644,7 +645,7 @@ Steps:
 unit). Send me the message. If it says **"relation "news_comments" already
 exists"**, migration 9 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 11), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -712,7 +713,135 @@ Expected, three rows: `news-videos: admins delete` | `DELETE`,
 `news-videos: admins upload` | `INSERT`,
 `news-videos: read attached videos, admins read all` | `SELECT`.
 
-## 10. Make yourself and your cousin admins
+## 10. Apply migration 10 (once)
+
+Migration 10 makes these changes (decisions of 30 Nov 2026, see
+DECISIONS.md):
+- **New table `expediente_seen`:** when each client last saw their
+  expediente, for the blue dot ("Nueva nota del equipo") on "Mi
+  expediente". One row per client (`user_id`) with `seen_at`.
+  - **The database sets `seen_at` to the current time** on every add and
+    change, whatever the website sends, so nobody can pick a date.
+  - **Who:** a client adds and changes only their own row and reads only
+    their own; admins read all rows. Nobody deletes a row (deleting the
+    login deletes it).
+- **New function `public.expediente_news()`:** what the dot shows. It
+  returns the newest change in the client layer (a personal note, or an
+  explicit "aplica" / "no aplica") of the **logged-in** client, for a step
+  that isn't archived and belongs to their **current** state and route,
+  made after `seen_at` (no row yet: everything counts as new). Only for
+  paid clients with a state and a route. At most one row: the step, its
+  block and the date.
+  - It **takes no arguments**, so it can never be asked about another
+    user, and it runs with the caller's own rights (`SECURITY INVOKER`):
+    every RLS rule still applies. Logged-in users may run it; logged-out
+    visitors may not.
+- **New table `cv_submissions`:** what a client sent from "Mi currículum".
+  One row per client, replaced at each send.
+  - `body`: the text the CV tool produces, 1 to **100,000** characters.
+    The database trims spaces and line breaks at both ends.
+  - `data`: the form behind it (as JSON), so the client gets it back on
+    another device. Always an object, at most **300,000 bytes**.
+  - `sent_at`: **set by the database** to the current time on every add
+    and every change.
+  - **Who:** only **paid** clients add or change their own row, and read
+    only their own (a client who stops paying no longer sees it). Admins
+    read every row and delete; they never write a client's text. Clients
+    can't delete. Deleting a login deletes its row.
+  - The website may send only `user_id`, `body` and `data` (and change only
+    `body` and `data`), never `sent_at`.
+
+Two small trigger functions set the dates (`private.set_seen_at()`,
+`private.tidy_cv_submission()`); nobody may call them directly.
+
+The site that is live before this migration keeps working with it, but the
+**new** site asks for the dot on every client page and reads
+`cv_submissions` on "Mi currículum", so apply the migration **before**
+merging the website change.
+
+Steps:
+1. SQL Editor → **New query**.
+2. Open `supabase/migrations/20261130130000_expediente_seen_cv_submissions.sql`
+   and copy **all** of it ("Copy raw file" on GitHub).
+3. Paste it and click **Run**.
+4. You should see **"Success. No rows returned"**.
+
+**If you get an error:** nothing was changed (the whole file runs as one
+unit). Send me the message. If it says **"relation "expediente_seen"
+already exists"**, migration 10 was already applied. Don't run it again.
+
+Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+from the repository. It should end with `ALL RLS TESTS PASSED`.
+
+**Check the change** with these four queries (each in a new query, or all
+four one after another):
+
+```sql
+-- 1. The two new tables, with RLS on and their rules
+select c.relname, c.relrowsecurity as rls_on,
+       (select string_agg(p.cmd, ', ' order by p.cmd) from pg_policies p
+         where p.schemaname = 'public' and p.tablename = c.relname) as rules
+  from pg_class c
+ where c.oid in ('public.expediente_seen'::regclass, 'public.cv_submissions'::regclass)
+ order by c.relname;
+```
+
+Expected, two rows: `cv_submissions` | `true` |
+`DELETE, INSERT, SELECT, UPDATE`, and `expediente_seen` | `true` |
+`INSERT, SELECT, UPDATE`.
+
+```sql
+-- 2. What the website may do on them; and logged-out visitors nothing
+select t.table_name,
+       (select string_agg(privilege_type, ', ' order by privilege_type)
+          from information_schema.role_table_grants g
+         where g.grantee = 'authenticated' and g.table_schema = 'public'
+           and g.table_name = t.table_name) as whole_table,
+       (select string_agg(column_name, ', ' order by column_name)
+          from information_schema.column_privileges cp
+         where cp.grantee = 'authenticated' and cp.table_schema = 'public'
+           and cp.table_name = t.table_name and cp.privilege_type = 'INSERT') as can_add,
+       (select string_agg(column_name, ', ' order by column_name)
+          from information_schema.column_privileges cp
+         where cp.grantee = 'authenticated' and cp.table_schema = 'public'
+           and cp.table_name = t.table_name and cp.privilege_type = 'UPDATE') as can_change,
+       has_any_column_privilege('anon', ('public.' || t.table_name)::regclass, 'SELECT, INSERT, UPDATE') as anon_rights
+  from (values ('cv_submissions'), ('expediente_seen')) as t (table_name)
+ order by t.table_name;
+```
+
+Expected, two rows: `cv_submissions` | `DELETE, SELECT` |
+`body, data, user_id` | `body, data` | `false`, and `expediente_seen` |
+`SELECT` | `user_id` | `seen_at` | `false`.
+
+```sql
+-- 3. The database sets the dates itself
+select tgrelid::regclass as table_name, tgname, tgfoid::regproc as function
+  from pg_trigger
+ where tgrelid in ('public.expediente_seen'::regclass, 'public.cv_submissions'::regclass)
+   and not tgisinternal
+ order by tgrelid::regclass::text;
+```
+
+Expected, two rows: `cv_submissions` | `tidy_cv_submission` |
+`private.tidy_cv_submission`, and `expediente_seen` | `set_seen_at` |
+`private.set_seen_at`.
+
+```sql
+-- 4. The dot's function: the caller's own rights, no arguments, a fixed
+--    search_path; logged-in users may run it, logged-out visitors not
+select p.prosecdef as security_definer, p.pronargs as arguments, p.proconfig as settings,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as logged_in_may_run,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as logged_out_may_run
+  from pg_proc p
+ where p.oid = 'public.expediente_news()'::regprocedure;
+```
+
+Expected: one row, `security_definer` = `false`, `arguments` = `0`,
+`settings` = `{"search_path=\"\""}`, `logged_in_may_run` = `true`,
+`logged_out_may_run` = `false`.
+
+## 11. Make yourself and your cousin admins
 
 Accounts are only created by admins, through **Invite user**. Public sign-ups
 are disabled in Supabase (**Authentication** settings, "Allow new users to
@@ -753,7 +882,7 @@ admin. `plan`, `route` and the state can be changed by an admin in the admin
 screens, or by you here in the SQL Editor. A client can never change
 `plan`, `route` or `is_admin`, not even on their own profile.
 
-## 11. Run the RLS test
+## 12. Run the RLS test
 
 1. SQL Editor → **New query**. Paste **all** of `tests/rls_check.sql`, then
    click **Run**.
@@ -775,33 +904,42 @@ screens, or by you here in the SQL Editor. A client can never change
   same state and route as client B, to prove two clients on the same
   checklist still never see each other's notes, details or dudas. The test admin also adds a few test files
   to the `news-files` bucket, small copies of photos included, and (migration 8) a few test PDFs
-  to the `client-files` bucket, in test clients' folders, and (migration 9) a few test videos to the `news-videos` bucket and test comments, with client H in Baden-Württemberg (only their storage rows, no real content). Their names all start with `rls-test` /
+  to the `client-files` bucket, in test clients' folders, and (migration 9) a few test videos to the `news-videos` bucket and test comments, with client H in Baden-Württemberg (only their storage rows, no real content). For migration 10 it adds two test
+  steps on client B's checklist, "seen" rows and sent CVs for the test clients. Their names all start with `rls-test` /
   `[rls-test]`, or they belong to a fake login.
+  - To make some client-layer changes and one "seen" date older, it
+    switches off their date trigger for a moment, only for the test
+    users' own rows, and on again straight away (inside the test's single
+    transaction, so if anything fails, that is undone too).
 - **Safety nets:** before that, it checks the whole database: every table
   has RLS on, logged-out visitors have no rights on any table, every
   `SECURITY DEFINER` function (one that runs with its owner's rights) has a
   fixed `search_path`, there are no views in `public`, and (since
   migration 9) no function in `public` or `private` takes a user ID.
 - **Checks:** it pretends to be each of them, the same way the website does
-  after a login, and runs 274 checks. (Before migration 9 there were 238,
+  after a login, and runs 302 checks. (Before migration 10 there were 274,
+  before migration 9 there were 238,
   before migration 8 there were 210,
   before migration 7 there were 158,
   before migration 6 there were 147,
   before migration 5 there were 124, before migration 4 there were 93,
   before migration 3 there were 75, and before migration 2 there were 46.
-  The new version only works once migration 9 is applied.)
+  The new version only works once migration 10 is applied.)
 - **Clean-up:** it deletes everything it created, the test files included.
   Supabase may refuse plain-SQL deletes on stored files ("use the Storage
   API instead"); the test switches that guard off for its own run only
   (`storage.allow_delete_query`).
 - **Your data:** it only looks at its own test rows, so it's safe to run on
-  the real project. Just never give real data names that start with
+  the real project. Every check counts only the test's own users, steps,
+  posts and files, never a whole table, so real rows (demo posts,
+  comments, client layers, real clients' "seen" rows and CVs) can't change
+  a result, and they are left exactly as they were. Just never give real data names that start with
   `rls-test`.
 
 **Run it again** after every future migration that changes tables, grants
 or policies.
 
-## 12. Load a checklist template
+## 13. Load a checklist template
 
 Each of the owner's checklist templates is one JSON file in
 `content/checklists/`, named `<state>-<route>.json`

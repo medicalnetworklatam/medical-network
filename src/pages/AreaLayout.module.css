@@ -114,6 +114,20 @@
   text-decoration: none;
 }
 
+/* The new-note dot (30 Nov 2026): a Para ti circle with a ring in the
+   cell's text colour, so it shows on the dark column (3.3:1 on its own),
+   on the current page's cream cell and inside the "Menú" chip */
+.news-dot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin-left: 10px;
+  border-radius: 50%;
+  background: var(--para-ti);
+  box-shadow: 0 0 0 2px currentColor;
+}
+.menu-btn .news-dot { margin-left: -4px; }
+
 /* The current page: an inverted cell, like the home page's "después" */
 .row.is-current {
   background: var(--ink);

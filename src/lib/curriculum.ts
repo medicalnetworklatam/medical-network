@@ -10,10 +10,16 @@
 
    Nothing here talks to the database or any server. The draft lives only
    in this browser's storage (localStorage), under a key with the user's
-   ID, so another account on the same device starts empty.
+   ID, so another account on the same device starts empty. Since 30 Nov
+   2026 the client can send the text and the form's data to the MNL team
+   (the page does that, table cv_submissions, migration 10); the draft
+   remembers which sent version it was based on (chooseOpening below).
+   Unsent changes never leave the device.
 
    No React and no DOM in this file (only localStorage in the last two
    functions), so the tests can run it with plain Node.js. */
+
+import { countChars, dbTrim } from './expediente.ts'
 
 /** The 17 kinds of period: [saved code, label shown and written in the
     text]. Same codes, labels and order as the original. */
@@ -227,6 +233,121 @@ export function cvText(estado: CvData, hoy: number): string {
   return L.join('\n')
 }
 
+/* ── Field limits and what the database accepts (migration 10) ── */
+
+/** The longest text of most fields (Paso 1, title, place, city). Invisible
+    on the page (the field's maxLength); they keep the produced text within
+    CV_TEXT_MAX for any real career. */
+export const FIELD_MAX = 200
+/** The longest "Detalle breve" of a period */
+export const DETALLE_MAX = 500
+/** The longest answer in Paso 3 */
+export const ANSWER_MAX = 4000
+
+/** The longest text the database accepts, after trimming (characters) */
+export const CV_TEXT_MAX = 100000
+/** The largest form data the database accepts: bytes of its text as
+    Postgres writes it (octet_length(data::text)) */
+export const CV_DATA_MAX = 300000
+
+/** The text's length as the database counts it: trimmed at both ends,
+    in characters (not UTF-16 units) */
+export function cvTextLength(text: string): number {
+  return countChars(dbTrim(text))
+}
+
+/** JSON written the way Postgres writes a jsonb value as text: ": " after
+    each key and ", " between items (JSON.stringify writes no spaces).
+    Strings are escaped the same way by both. */
+function jsonbText(v: unknown): string {
+  if (Array.isArray(v)) return '[' + v.map((x) => jsonbText(x === undefined ? null : x)).join(', ') + ']'
+  if (v !== null && typeof v === 'object') {
+    return '{' + Object.entries(v)
+      .filter(([, x]) => x !== undefined)
+      .map(([k, x]) => JSON.stringify(k) + ': ' + jsonbText(x))
+      .join(', ') + '}'
+  }
+  return JSON.stringify(v) ?? 'null'
+}
+
+/** The size the database checks for the form data: the bytes (UTF-8) of
+    its jsonb text */
+export function jsonbTextBytes(v: unknown): number {
+  return new TextEncoder().encode(jsonbText(v)).length
+}
+
+/* ── When is a step finished (the step bar's Hecho) ─────────────── */
+
+/** Paso 1: all seven fields filled in */
+export function datosDone(d: CvData['d']): boolean {
+  return DATO_KEYS.every((k) => (d[k] ?? '').trim() !== '')
+}
+
+/** Paso 2: at least one period, every one with a start date, and no
+    month left unexplained (the "Sin huecos" cell) */
+export function periodosDone(per: readonly CvPeriod[], hoy: number): boolean {
+  const r = analiza(per, hoy)
+  return !r.vacio && r.sinFecha === 0 && r.huecos.length === 0
+}
+
+/** Paso 3: all six answers filled in */
+export function cartaDone(c: CvData['c']): boolean {
+  return CARTA_KEYS.every((k) => (c[k] ?? '').trim() !== '')
+}
+
+/** Paso 4: something was sent, and this device has no unsent changes */
+export function enviarDone(sentAt: string | null, changed: boolean): boolean {
+  return sentAt !== null && !changed
+}
+
+/* ── The draft on this device, and what was sent ───────────────── */
+
+/** The draft on this device: the form, plus the sent_at of the sent
+    version it was based on (null: none) and whether it was changed since */
+export interface Draft {
+  data: CvData
+  base: string | null
+  changed: boolean
+}
+
+/** The client's row in cv_submissions, as the page reads it */
+export interface Sent {
+  sent_at: string
+  /** The form's data. Untrusted: read with the same checks as a draft. */
+  data: unknown
+}
+
+/** The sent form, through the same checks as a draft saved on the device
+    (parseCv); anything that isn't a form gives an empty one */
+export function formFromSent(data: unknown): CvData {
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return emptyCv()
+  try {
+    return parseCv(JSON.stringify(data))
+  } catch {
+    return emptyCv()
+  }
+}
+
+/** What the page shows when it opens (DECISIONS.md, 30 Nov 2026):
+    - no draft on this device: what was sent (or an empty form);
+    - a draft based on the version in the database (or on nothing, when
+      nothing was sent): the draft, with its "changed" mark;
+    - otherwise (sent again from another device, or deleted by an admin):
+      what was sent, or an empty form, and this replaces the draft
+      (`replace`: save it on the device at once).
+    No clocks are compared: only the sent_at the draft remembers. */
+export function chooseOpening(draft: Draft | null, sent: Sent | null): { draft: Draft; replace: boolean } {
+  const current = sent ? sent.sent_at : null
+  const fromDatabase: Draft = {
+    data: sent ? formFromSent(sent.data) : emptyCv(),
+    base: current,
+    changed: false,
+  }
+  if (!draft) return { draft: fromDatabase, replace: false }
+  if (draft.base === current) return { draft, replace: false }
+  return { draft: fromDatabase, replace: true }
+}
+
 /* ── Saving on this device ─────────────────────────────────────── */
 
 /** The browser storage key: one draft per account on this device */
@@ -266,30 +387,39 @@ export function parseCv(raw: string | null): CvData {
   return out
 }
 
-/** The saved draft of this account, or an empty one */
-export function loadCv(userId: string): CvData {
-  try {
-    return parseCv(localStorage.getItem(storageKey(userId)))
-  } catch {
-    return emptyCv() // storage blocked (e.g. private mode)
+/** Reads a saved draft with its base and "changed" mark; null when this
+    device has none (or only a broken one). Drafts saved before 30 Nov 2026
+    have no base: they count as changed and based on nothing. */
+export function parseDraft(raw: string | null): Draft | null {
+  if (!raw) return null
+  let s: unknown
+  try { s = JSON.parse(raw) } catch { return null }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null
+  const o = s as { base?: unknown; changed?: unknown }
+  const hasBase = 'base' in o
+  return {
+    data: parseCv(raw),
+    base: hasBase && typeof o.base === 'string' ? o.base : null,
+    changed: hasBase && typeof o.changed === 'boolean' ? o.changed : true,
   }
 }
 
-/** Saves the draft; false when the browser refused */
-export function saveCv(userId: string, data: CvData): boolean {
+/** The saved draft of this account on this device, or null */
+export function loadDraft(userId: string): Draft | null {
   try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(data))
+    return parseDraft(localStorage.getItem(storageKey(userId)))
+  } catch {
+    return null // storage blocked (e.g. private mode)
+  }
+}
+
+/** Saves the draft (the original's shape, plus base and changed); false
+    when the browser refused */
+export function saveDraft(userId: string, draft: Draft): boolean {
+  try {
+    localStorage.setItem(storageKey(userId), JSON.stringify({ ...draft.data, base: draft.base, changed: draft.changed }))
     return true
   } catch {
     return false
-  }
-}
-
-/** "Borrar todo y empezar de nuevo" */
-export function removeCv(userId: string): void {
-  try {
-    localStorage.removeItem(storageKey(userId))
-  } catch {
-    /* storage blocked: nothing saved anyway */
   }
 }
