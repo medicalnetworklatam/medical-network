@@ -1,0 +1,285 @@
+/* The draft video sales page's own pieces (/video, Vsl.tsx). Everything
+   else on the page uses the home page's classes (Home.module.css),
+   unchanged. Colours only from the home page's tokens (--home-…, set on
+   <body> while the page is open by usePageChrome); no colour typed in
+   here. Never targets html, body, * or :root. */
+
+/* ------------------------------------------------------------------
+   1. Top bar: "¿Ya eres cliente? Entrar" as one outline pill.
+   On phones the question sits small over "Entrar", so the name fits.
+------------------------------------------------------------------- */
+.enter {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1px solid var(--home-cream-30);
+  border-radius: 999px;
+  color: var(--home-cream);
+  font: 500 14px / 1.15 var(--home-font);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color .2s;
+}
+.enter:hover { background: var(--home-cream-5); }
+.enter-ask {
+  color: var(--home-cream-80);
+  font-size: 11px;
+}
+.enter-main { font-weight: 700; }
+@media (min-width: 480px) {
+  .enter { flex-direction: row; gap: 6px; padding-inline: 20px; }
+  .enter-ask { font-size: 14px; }
+}
+
+/* ------------------------------------------------------------------
+   2–3. The top section: one centred column
+------------------------------------------------------------------- */
+.top {
+  overflow: hidden;
+  padding-top: 112px;
+}
+@media (min-width: 1024px) { .top { padding-top: 144px; } }
+.top-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 960px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin-bottom: 16px;
+  color: var(--home-mint);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+@media (min-width: 768px) { .eyebrow { font-size: 15px; } }
+
+.title {
+  margin: 0;
+  color: var(--home-white);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+.title strong { font-weight: inherit; }
+@media (min-width: 640px) { .title { font-size: 40px; } }
+@media (min-width: 1024px) { .title { font-size: 52px; } }
+
+.byline {
+  max-width: 720px;
+  margin-top: 20px;
+  color: var(--home-cream-90);
+  font-size: 17px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+@media (min-width: 768px) { .byline { font-size: 19px; } }
+
+.price-line {
+  color: var(--home-cream);
+  font-size: 16px;
+  font-weight: 600;
+}
+@media (min-width: 768px) { .price-line { font-size: 18px; } }
+
+/* ------------------------------------------------------------------
+   The video placeholder (vsl/VideoFacade.tsx): a 16:9 box
+------------------------------------------------------------------- */
+.video {
+  width: 100%;
+  max-width: 880px;
+  margin-top: 32px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--home-white-10);
+  border-radius: 24px;
+  background: var(--home-teal-dark);
+  box-shadow: var(--home-shadow-big);
+}
+@media (min-width: 1024px) { .video { margin-top: 40px; } }
+/* the poster area: a soft cream glow on the darkest teal */
+.video-poster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background:
+    radial-gradient(circle at 50% 45%, var(--home-cream-12), transparent 60%),
+    var(--home-teal-dark);
+  color: var(--home-cream);
+  font: inherit;
+}
+/* (only once there is a video, the poster is a button) */
+button.video-poster { cursor: pointer; }
+button.video-poster:focus-visible { outline-offset: 4px; }
+
+.video-play {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--home-cream-50);
+  border-radius: 999px;
+  background: var(--home-cream-20);
+  color: var(--home-cream);
+}
+.video-play svg { margin-left: 4px; } /* the triangle looks centred */
+@media (min-width: 768px) {
+  .video-play { width: 88px; height: 88px; }
+  .video-play svg { width: 36px; height: 36px; }
+}
+.video-note {
+  color: var(--home-cream-90);
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (min-width: 768px) { .video-note { font-size: 16px; } }
+
+/* ------------------------------------------------------------------
+   6–7. Qué no incluye, para quién es / no es: dark rounded cards with a
+   list, on the light sections
+------------------------------------------------------------------- */
+.box {
+  padding: 28px 24px;
+  border: 1px solid var(--home-white-10);
+  border-radius: 24px;
+  background: var(--home-card);
+  color: var(--home-white-90);
+  box-shadow: var(--home-shadow-card);
+}
+@media (min-width: 768px) { .box { padding: 36px 40px; } }
+.box :focus-visible { outline-color: var(--home-cream); }
+
+.box-title {
+  margin: 0 0 20px;
+  color: var(--home-white);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+@media (min-width: 768px) { .box-title { font-size: 32px; } }
+.box-hl { font-weight: inherit; color: var(--home-mint); }
+
+.not-included {
+  max-width: 720px;
+  margin: 56px auto 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (min-width: 768px) { .list { font-size: 17px; } }
+.list li {
+  position: relative;
+  padding-left: 34px;
+}
+/* the mark before each line: a mint tick for "es", a cream cross for "no" */
+.list li::before {
+  position: absolute;
+  left: 0;
+  top: .1em;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.list-yes li::before {
+  content: "✓";
+  content: "✓" / ""; /* (screen readers skip the mark) */
+  background: var(--home-mint);
+  color: var(--home-teal-dark);
+}
+.list-no li::before {
+  content: "✕";
+  content: "✕" / "";
+  border: 1px solid var(--home-cream-50);
+  color: var(--home-cream);
+}
+
+.for-whom {
+  display: grid;
+  gap: 24px;
+  max-width: 1040px;
+}
+@media (min-width: 768px) {
+  .for-whom { grid-template-columns: 1fr 1fr; gap: 32px; }
+}
+
+/* ------------------------------------------------------------------
+   8. Andrea's card, on its own: as wide as in the carousel's middle
+------------------------------------------------------------------- */
+.story {
+  max-width: 400px;
+  min-height: 0;
+  margin-inline: auto;
+}
+
+/* ------------------------------------------------------------------
+   10. Qué pasa en la llamada: three numbered dark cards
+------------------------------------------------------------------- */
+.steps {
+  display: grid;
+  gap: 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--home-white-10);
+  border-radius: 24px;
+  background: var(--home-card);
+  color: var(--home-white-90);
+  font-size: 16px;
+  line-height: 1.55;
+  box-shadow: var(--home-shadow-card);
+}
+.step-num {
+  color: var(--home-mint);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 12. The final call's title: no single word alone on the last line */
+.final-title { text-wrap: balance; }
+
+/* ------------------------------------------------------------------
+   Footer: the home page's, without the section links
+------------------------------------------------------------------- */
+.copyright { font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter { transition: none; }
+}

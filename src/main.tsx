@@ -11,6 +11,7 @@ import AuthProvider from './lib/AuthProvider.tsx'
 import ProfileProvider from './lib/ProfileProvider.tsx'
 import RequireLogin from './pages/RequireLogin.tsx'
 import Home from './pages/Home.tsx'
+import Vsl from './pages/Vsl.tsx'
 import Estados from './pages/Estados.tsx'
 import Novedades from './pages/Novedades.tsx'
 import NovedadPost from './pages/NovedadPost.tsx'
@@ -63,6 +64,8 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             {/* Public */}
             <Route path="/" element={<Home />} />
+            {/* The draft video sales page: not linked, noindex (DECISIONS.md, 11 Dec 2026) */}
+            <Route path="/video" element={<Vsl />} />
             <Route path="/iniciar-sesion" element={<IniciarSesion />} />
             <Route path="/recuperar-contrasena" element={<RecuperarContrasena />} />
             <Route path="/nueva-contrasena" element={<NuevaContrasena />} />
