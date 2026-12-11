@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 30 Nov 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 11 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -14,6 +14,19 @@ Last updated: 30 Nov 2026. This is the source of truth for the project. When a d
   - about 25 accounts in the first 12 months
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
+
+## Changes on 11 Dec 2026: a draft video sales page at /video
+
+Ivan's request and answers (11 Dec 2026). A draft "VSL" page (video sales letter: a sales page built around one video) at `/video`, for a video that doesn't exist yet. Built on the preview branch `claude/brave-volta-knayfe`; the pull request is opened but only Ivan merges it, after review.
+
+- **A draft, kept out of sight:** not linked from any menu or page, and `noindex` (search engines leave it out) in two ways: a `<meta name="robots" content="noindex">` the page adds while it is open, and an `X-Robots-Tag: noindex` header.
+- **`_headers` exception** (Ivan, 11 Dec 2026): `public/_headers` gets one rule for `/video` only, `X-Robots-Tag: noindex`, and nothing else. Cloudflare adds it to the security headers of `/*`, which `/video` keeps. Every other address is unchanged. (The rule matches `/video` exactly; `/video/` with a slash gets only the meta tag.)
+- **The home page's look,** reused without changing it: its CSS classes, colours, Albert Sans, buttons, cards, carousels, year cards, fade-ins and the phone's bottom Calendly bar (shown once the video's own button has scrolled away, hidden while the price section or the final call is on screen). The home page and every other screen are unchanged.
+- **Texts in one file,** `src/content/vsl.ts`. Texts shared with the home page are taken from `src/content/home.ts` (Ivan's choice), so both pages always say the same words: the year cards and bio, the 3 phases, qué incluye, Andrea's quote, the price section, the 7 FAQ, "Dura unos 30 minutos. Sin costo.", "Tu homologación necesita una ruta.", "Nos vemos en Alemania". Every new sentence is marked `[nuevo]` there and listed in the pull request: the owner must OK each one, since the page speaks as him.
+- **Order:** top bar ("Medical Network LATAM" as plain text, "¿Ya eres cliente? Entrar", or "Mi área" when logged in) → eyebrow, headline, a line naming Iván Bruckner, the video placeholder → Calendly button and "Ruta *Approbation*: 3.500 €, pago único." → ¿Quién es tu guía? → Tu ruta en 3 fases → Qué incluye, then "Qué no incluye" → Para quién es / no es → Andrea → the price section → Qué pasa en la llamada (3 steps) → Preguntas frecuentes → the final call → the footer without section links (Ivan's choice).
+- **The video placeholder** (`src/pages/vsl/VideoFacade.tsx`): a 16:9 box with a poster area and "Video próximamente · 7 min · con subtítulos". For now a plain picture, not a button. When the video exists it gets a label and the real player, which loads only on a click. A video on an outside host then needs its address in `_headers`, which is a new decision.
+- **No outside addresses:** no video host, no analytics, no Calendly embed. Every Calendly button is the home page's same link and label.
+- **No claims that can't be proven (UWG):** no "el único", no number of doctors helped, no guarantees, no countdowns, no limited places. Known: "7 min" and "con subtítulos" are promises about the video to come.
 
 ## Changes on 30 Nov 2026: news videos and comments, a new-note dot, the CV goes to the team
 

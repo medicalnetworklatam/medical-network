@@ -1,4 +1,4 @@
-/* Tests for the marks in the home page's texts (src/lib/richText.ts):
+/* Tests for the marks in the home page's and /video's texts (src/lib/richText.ts):
    **highlighted words** and *German words*.
 
    Run with:  npm test
@@ -8,6 +8,7 @@
 
 import { parseRich, plainRich } from '../src/lib/richText.ts'
 import { home, sections } from '../src/content/home.ts'
+import { vsl } from '../src/content/vsl.ts'
 
 let passed = 0
 const failures: string[] = []
@@ -48,6 +49,7 @@ function walk(value: unknown, path: string): void {
 }
 walk(home, 'home')
 walk(sections, 'sections')
+walk(vsl, 'vsl')
 
 if (failures.length) {
   console.error(`${failures.length} RICH TEXT TEST(S) FAILED (${passed} passed):\n`)
