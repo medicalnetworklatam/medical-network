@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 11 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 12 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -15,6 +15,20 @@ Last updated: 11 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 12 Dec 2026: the owner's 2015 photo, Historias card 2 removed, a calendar page
+
+Ivan's requests (12 Dec 2026), built together in one pull request. The photo changes touch the home page; `/video` changes with it because it reuses the same year cards. The calendar change touches the client column.
+
+- **Historias card 2 is deleted completely:** the owner's own case ("Yo también empecé confundido. Por eso creé Ruta *Approbation*.", "Iván Bruckner", "Mi propio proceso: de mi llegada en 2015 a la *Approbation* en 2017, y después la especialidad.") with the operating-room selfie. Historias keeps only Andrea's card; with one card the carousel shows no arrows or dots (as built on 24 Nov). This replaces "Historias card 2 uses his operating-room selfie" and "the owner's own case" in the Historias section (24 Nov).
+- **The operating-room selfie is no longer used anywhere** (Ivan: wherever it appeared, it goes). Its only place was that card; the file `src/assets/home-quirofano-selfie.webp` is deleted.
+- **A new photo for the 2015 year card** of "¿Quién es tu guía?" ("Me gradúo de médico y llego a Alemania"): the owner smiling in a white coat and glasses, sent by Ivan, re-saved as WebP without hidden data (`src/assets/home-guia-2015.webp`, 640 × 412). It replaces `antes.webp` (the striped green shirt), the only place that photo appeared; that file is deleted. Alt text (proposed by Claude): "Iván con bata blanca y gafas, sonriendo".
+- Known: the photo is small. The card shows a 288 × 412 px slice of it, so it may look slightly soft on sharp screens; a bigger original can replace it later by swapping one file.
+- **The calendar in the column no longer says "Próximamente"** (Ivan, 12 Dec 2026). This replaces the "Próximamente" label (18 and 20 Nov). The whole calendar box becomes a link to a new simple page, `/calendario`, open to every logged-in user (like Contacto), inside the shared column, where the calendar box is marked as the current page. The calendar still doesn't work. Proposed by Claude, to confirm on the preview:
+  - Page text, in Contacto's layout: the small label "tu" over the title "Calendario.", then "En el futuro, aquí podrás agendar tus citas y ver tus reuniones y webinars." and "Mientras tanto, para coordinar una cita, escríbenos desde Contacto." with a link to `/contacto`.
+  - The box keeps the month, today and the example days with the legend "Webinars / reuniones (ejemplo)", so nobody takes the example days for real events.
+  - Screen readers hear the box as one link, "Calendario"; the days inside are left out of the link's name.
+  - No database change; the page stores and loads nothing.
+
 ## Changes on 11 Dec 2026: a draft video sales page at /video
 
 Ivan's request and answers (11 Dec 2026). A draft "VSL" page (video sales letter: a sales page built around one video) at `/video`, for a video that doesn't exist yet. Built on the preview branch `claude/brave-volta-knayfe`; the pull request is opened but only Ivan merges it, after review.
@@ -27,6 +41,8 @@ Ivan's request and answers (11 Dec 2026). A draft "VSL" page (video sales letter
 - **The video placeholder** (`src/pages/vsl/VideoFacade.tsx`): a 16:9 box with a poster area and "Video próximamente · 7 min · con subtítulos". For now a plain picture, not a button. When the video exists it gets a label and the real player, which loads only on a click. A video on an outside host then needs its address in `_headers`, which is a new decision.
 - **No outside addresses:** no video host, no analytics, no Calendly embed. Every Calendly button is the home page's same link and label.
 - **No claims that can't be proven (UWG):** no "el único", no number of doctors helped, no guarantees, no countdowns, no limited places. Known: "7 min" and "con subtítulos" are promises about the video to come.
+- **Merged on 11 Dec 2026 (PR #46)** and live, unlinked and `noindex`. Claude checked the code after the merge (11 Dec 2026): only `main.tsx`, `_headers` (the `/video` rule), `CLAUDE.md`, `DECISIONS.md` and one test changed outside the new files; no outside addresses, no HTML from text, no data requests. The live headers were checked: `/video` keeps every security header plus `X-Robots-Tag`, `/` has no `X-Robots-Tag`.
+- **Waiting for the owner:** his OK on the 23 new sentences marked `[nuevo]` in `src/content/vsl.ts`; the video itself.
 
 ## Changes on 30 Nov 2026: news videos and comments, a new-note dot, the CV goes to the team
 
