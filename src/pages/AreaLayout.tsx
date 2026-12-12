@@ -11,12 +11,12 @@ import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './AreaLayout.module.css'
 
 /** Which page is open, so the column can mark it */
-export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'curriculum' | 'chat' | 'contacto'
+export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'curriculum' | 'chat' | 'calendario' | 'contacto'
   /* hidden for now (30 Nov 2026): no row, and /comunidad goes to /novedades */
   | 'comunidad'
 
 /** The client area's frame, shared by Novedades, Mi expediente, Mis
-    documentos, Mi currículum, Chat and Contacto: the dark column on the left
+    documentos, Mi currículum, Chat, Calendario and Contacto: the dark column on the left
     (on a phone, a bar with "Menú"),
     the page's own content on the right, and on a phone a floating link to
     the chat.
@@ -127,8 +127,8 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
             <Link className={styles.row} to="/admin">Administración</Link>
           )}
 
-          {/* Calendar: preview only, it doesn't work yet */}
-          <CalendarPreview />
+          {/* Calendar: it doesn't work yet; the whole box links to /calendario */}
+          <CalendarPreview current={current === 'calendario'} />
 
           {row('contacto', '/contacto', 'Contacto')}
 

@@ -11,13 +11,12 @@ import { useCallBar, usePageChrome } from './home/callBar.ts'
 import { useAuth } from '../lib/auth.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { home, sections, type HomePhoto } from '../content/home.ts'
-import antes from '../assets/antes.webp'
+import guia2015 from '../assets/home-guia-2015.webp'
 import hoy from '../assets/hoy.jpg'
 // the owner's own photos (24 Nov 2026)
 import portrait from '../assets/home-portrait.webp'
 import approbation from '../assets/home-approbation-2017.webp'
 import aerztekammer from '../assets/home-aerztekammer.webp'
-import orSelfie from '../assets/home-quirofano-selfie.webp'
 // the three phases' pictures (24 Nov 2026)
 import fasePlanificacion from '../assets/home-fase-planificacion.webp'
 import faseDocumentacion from '../assets/home-fase-documentacion.webp'
@@ -48,9 +47,8 @@ const PHOTOS: Record<HomePhoto, { src: string; width: number; height: number; po
   // (position: which part of a photo stays in view when a card crops it)
   approbation: { src: approbation, width: 640, height: 1115, position: '50% 35%' },
   aerztekammer: { src: aerztekammer, width: 700, height: 928, position: '69% 50%' },
-  antes: { src: antes, width: 914, height: 816 },
+  guia2015: { src: guia2015, width: 640, height: 412 },
   hoy: { src: hoy, width: 564, height: 776 },
-  orSelfie: { src: orSelfie, width: 800, height: 1067, position: '50% 30%' },
   fasePlanificacion: { src: fasePlanificacion, width: 800, height: 427 },
   faseDocumentacion: { src: faseDocumentacion, width: 700, height: 733 },
   faseEjecucion: { src: faseEjecucion, width: 700, height: 740 },

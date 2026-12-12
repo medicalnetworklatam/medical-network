@@ -21,6 +21,7 @@ import NuevaContrasena from './pages/NuevaContrasena.tsx'
 import Perfil from './pages/Perfil.tsx'
 import Chat from './pages/Chat.tsx'
 import Contacto from './pages/Contacto.tsx'
+import Calendario from './pages/Calendario.tsx'
 import Expediente from './pages/Expediente.tsx'
 import Documentos from './pages/Documentos.tsx'
 import Curriculum from './pages/Curriculum.tsx'
@@ -88,6 +89,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/comunidad" element={<Navigate to="/novedades" replace />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/contacto" element={<Contacto />} />
+              <Route path="/calendario" element={<Calendario />} />
               <Route path="/curriculum/*" element={<Curriculum />} />
 
               {/* Admins only: everyone else is sent to /novedades */}

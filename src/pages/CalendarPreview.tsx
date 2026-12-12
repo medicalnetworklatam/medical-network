@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { utcToBerlin } from '../lib/berlinTime.ts'
 import styles from './CalendarPreview.module.css'
 
@@ -13,10 +14,13 @@ function monthTitle(year: number, month: number): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** The calendar in the dark column: a preview only, it doesn't work yet
-    ("Próximamente"). It shows the current month with today marked, both in
-    German time (Europe/Berlin), and a few example webinars. */
-export default function CalendarPreview() {
+/** The calendar in the dark column: it doesn't work yet. It shows the
+    current month with today marked, both in German time (Europe/Berlin),
+    and a few example webinars. The whole box is one link to /calendario
+    (DECISIONS.md, 12 Dec 2026): screen readers hear one link,
+    "Calendario", and the days inside are left out of its name. Nothing
+    inside it can be focused or clicked on its own. */
+export default function CalendarPreview({ current = false }: { current?: boolean }) {
   // Today in Germany, whatever the device's own time zone ("2026-11-18"),
   // read once when the page opens
   const [now] = useState(() => Date.now())
@@ -33,29 +37,30 @@ export default function CalendarPreview() {
     const isEvent = EXAMPLE_DAYS.includes(day)
     const className = [isToday && styles.today, isEvent && styles.event].filter(Boolean).join(' ')
     cells.push(
-      <span key={day} className={className || undefined} aria-current={isToday ? 'date' : undefined}>
-        {day}
-        {isEvent && <span className="sr-only">, webinar de ejemplo</span>}
-      </span>,
+      <span key={day} className={className || undefined}>{day}</span>,
     )
   }
   for (let i = 0; i < blanksAfter; i++) cells.push(<span key={'a' + i} aria-hidden="true"></span>)
 
   return (
-    <section className={styles.calendar} aria-labelledby="cal-heading">
-      <div className={styles.head}>
-        <h2 className={styles.label} id="cal-heading">Calendario</h2>
-        <p className={styles.soon}>Próximamente</p>
-      </div>
-      <p className={styles.month}>{monthTitle(year, month)}</p>
-      <div className={styles.weekdays} aria-hidden="true">
-        <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
-      </div>
-      <div className={styles.days}>{cells}</div>
-      <p className={styles.legend}>
-        <span className={styles.legendMark} aria-hidden="true"></span>
-        Webinars / reuniones (ejemplo)
-      </p>
-    </section>
+    <Link
+      className={styles.calendar + (current ? ' ' + styles.isCurrent : '')}
+      to="/calendario" aria-label="Calendario"
+      aria-current={current ? 'page' : undefined}
+    >
+      <span className={styles.label}>Calendario</span>
+      {/* The month, the days and the legend: seen, not read out */}
+      <span className={styles.body} aria-hidden="true">
+        <span className={styles.month}>{monthTitle(year, month)}</span>
+        <span className={styles.weekdays}>
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </span>
+        <span className={styles.days}>{cells}</span>
+        <span className={styles.legend}>
+          <span className={styles.legendMark}></span>
+          Webinars / reuniones (ejemplo)
+        </span>
+      </span>
+    </Link>
   )
 }

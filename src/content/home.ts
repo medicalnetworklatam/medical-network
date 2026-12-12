@@ -26,9 +26,8 @@ export type HomePhoto =
   | 'portrait'
   | 'approbation'
   | 'aerztekammer'
-  | 'antes'
+  | 'guia2015'
   | 'hoy'
-  | 'orSelfie'
   | 'fasePlanificacion'
   | 'faseDocumentacion'
   | 'faseEjecucion'
@@ -96,13 +95,6 @@ export const home = {
         photo: null,
         alt: '',
       },
-      {
-        quote: '“Yo también empecé confundido. Por eso creé Ruta *Approbation*.”',
-        name: 'Iván Bruckner',
-        role: 'Mi propio proceso: de mi llegada en 2015 a la *Approbation* en 2017, y después la especialidad.',
-        photo: 'orSelfie',
-        alt: 'Iván en el quirófano, con gorro y uniforme verde',
-      },
     ] satisfies { quote: string; name: string; role: string; photo: HomePhoto | null; alt: string }[],
   },
 
@@ -113,7 +105,7 @@ export const home = {
     label: 'Mi camino',
     // [dueño] every card. The owner's own photos (24 Nov 2026).
     cards: [
-      { year: '2015', text: 'Me gradúo de médico y llego a Alemania', photo: 'antes', alt: 'Iván de joven, con una camiseta de rayas verdes' },
+      { year: '2015', text: 'Me gradúo de médico y llego a Alemania', photo: 'guia2015', alt: 'Iván con bata blanca y gafas, sonriendo' },
       { year: '2017', text: 'Obtengo la *Approbation*', photo: 'approbation', alt: 'Iván con su Approbationsurkunde, fechada el 8 de junio de 2017' },
       { year: '2025', text: 'Hago mi especialidad', photo: 'aerztekammer', alt: 'Iván con un certificado frente a la Ärztekammer Westfalen-Lippe' },
       { year: 'Hoy', text: 'Trabajo como especialista en un hospital alemán', photo: 'hoy', alt: 'Iván hoy, en quirófano con gorro y mascarilla' },
