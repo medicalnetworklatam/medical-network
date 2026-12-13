@@ -15,6 +15,18 @@ Last updated: 13 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 13 Dec 2026 (night, later): a content column on wide screens, stacked admin pages, deleting news posts
+
+Ivan's requests (13 Dec 2026). The details marked "proposed by Claude" are to confirm on the preview.
+
+- **A content column on wide screens** (Ivan): on a large monitor, rows, tables and text no longer stretch across the whole screen. Every page keeps its content inside an invisible centred column; backgrounds, the dark column and ruled lines may still run to the edges. Proposed by Claude: about 1,000 px for the admin pages (the client table needs about 900 px) and about 960 px for the light side of the client pages, next to the dark column; reading text stays at most about 72 characters per line, as today. The home page and `/video` already stop at 1,280 px and keep their own look; only parts that still stretch wider are capped. Phones and iPads don't change.
+- **The stacked layout on every screen size for an admin's client pages** (Ivan: the layout that appears below 900 px reads better). A client's Estado, Expediente and Documentos pages, and a post's "Fotos y PDF" page, use the one-column layout they have up to 900 px today, at every width. This replaces the side-by-side layouts of 21 Nov 2026 (night, latest): Estado | Ruta | Plan side by side ("fits one screen"), Expediente's left column that stays in view, and Documentos' adding-left, list-right. Known: Estado no longer fits one screen on a desktop. Proposed by Claude: the client overview stays a table while the column is wide enough for it.
+- **Admins can delete a news post** (Ivan). This replaces "no deleting posts from the form in the prototype; unpublish instead" (16 Nov 2026) and the one-off exception of 22 Nov 2026. "Ocultar" stays as the reversible choice. No database change: admins could already delete posts and their stored files. Proposed by Claude:
+  - "Eliminar novedad" on a post's admin page only (not in the list), next to "Ocultar", in Alerta. It asks inside the page: "¿Eliminar «<título>»? Se borran también sus <n> archivos y sus <n> comentarios. No se puede deshacer." with "Sí, eliminar" (Alerta) and "Cancelar".
+  - The post row is deleted first; the database then removes its file rows, comments and the comments' notifications by itself. Then its stored files (photos, PDFs, videos and their previews) are removed. If removing a file fails, the post is still gone and the file stays in storage, invisible to clients (the known limit of 18 Nov 2026); the page says so quietly.
+  - Afterwards the admin lands on `/admin/novedades`.
+  - Can't be undone: the Free plan has no backups. Built in PR #57.
+
 ## Changes on 13 Dec 2026 (evening): Claude Code builds without waiting for a plan OK
 Ivan's decision (13 Dec 2026), to stop relaying plans between Claude Code and the Claude chat. Applies from PR #54 on.
 - Claude Code builds straight away: plan at the top of the pull request, build, checks, pull request, its own choices under "Decided by Claude Code". It never connects to Supabase or runs SQL against it, never asks for a password or key.
