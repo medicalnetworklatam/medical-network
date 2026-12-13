@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type MouseEvent, type SyntheticEvent } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
-import AreaLayout from './AreaLayout.tsx'
+import ReaderFrame from './ReaderFrame.tsx'
 import NewsMeta from './NewsMeta.tsx'
 import NewsComments from './NewsComments.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { useAuth } from '../lib/auth.ts'
 import { authorName, useProfile } from '../lib/profile.ts'
+import { useReader } from '../lib/reader.ts'
+import { stateFilter, visibleToClientOf } from '../lib/viewAs.ts'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import { linkify } from '../lib/linkify.tsx'
@@ -21,6 +23,8 @@ interface NewsPost {
   id: string
   title: string
   body: string
+  /** Asked for so the page can check it again (visibleToClientOf) */
+  published: boolean
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
@@ -58,14 +62,22 @@ const NOT_FOUND = 'No encontramos esta novedad.'
     sees; RLS decides what a client can really read. A post that doesn't
     exist, one the reader can't see, a reader without a state and an
     address that isn't a post id all show the same message, so nothing is
-    given away. */
+    given away.
+
+    The same page draws "Ver como cliente" (DECISIONS.md, 13 Dec 2026, late
+    night) at /admin/vista/<state>/novedades/<id>, with the address's state
+    (useReader) and the view mode's banner (ReaderFrame). Admins may read
+    every post, so the post is checked again (visibleToClientOf): a hidden
+    or scheduled post, or one for another state, shows "No encontramos esta
+    novedad.", and none of its files' links or comments are asked for. */
 export default function NovedadPost() {
   const { id = '' } = useParams()
   const validId = UUID.test(id)
   const postId = id.toLowerCase()
   const { session } = useAuth()
   const { profile } = useProfile()
-  const stateId = profile?.main_state ?? null
+  const reader = useReader()
+  const stateId = reader.stateId
   const userId = session?.user.id ?? null
   const isAdmin = profile?.is_admin === true
   // Comments: paid members and admins. The database (RLS) decides in the
@@ -90,22 +102,27 @@ export default function NovedadPost() {
     if (!askDatabase || !supabase || !stateId) return
     const client = supabase
     const requestKey = postId + ':' + stateId + ':' + attempt
+    const state = stateId
     let cancelled = false
     async function load() {
       let next: PostResult
       try {
+        const now = new Date()
         const { data, error } = await client
           .from('news_posts')
-          .select('id, title, body, published_at, state, news_attachments(' + ATTACHMENT_COLUMNS + ')')
+          .select('id, title, body, published, published_at, state, news_attachments(' + ATTACHMENT_COLUMNS + ')')
           .eq('id', postId)
           .eq('published', true)
-          .lte('published_at', new Date().toISOString())
-          .or('state.is.null,state.eq.' + stateId)
+          .lte('published_at', now.toISOString())
+          .or(stateFilter(state))
           .maybeSingle<NewsPost>()
         if (error) {
           next = { key: requestKey, ok: false, error: dataErrorMessage(error) }
         } else {
-          next = { key: requestKey, ok: true, post: data, links: data ? await fileLinks(client, data) : {} }
+          // Checked again: a post that fails is "not found", and no link
+          // to its files is made (its comments are only drawn for a post)
+          const post = data && visibleToClientOf(data, state, now) ? data : null
+          next = { key: requestKey, ok: true, post, links: post ? await fileLinks(client, post) : {} }
         }
       } catch (err) {
         next = { key: requestKey, ok: false, error: dataErrorMessage(err) }
@@ -123,7 +140,8 @@ export default function NovedadPost() {
   const post = current?.ok ? current.post : null
 
   usePageTitle(
-    post ? post.title + ' · Medical Network'
+    reader.viewAs ? 'Vista de cliente · Administración'
+      : post ? post.title + ' · Medical Network'
       : current?.ok ? 'Novedad no encontrada · Medical Network'
         : 'Novedades · Medical Network',
   )
@@ -131,7 +149,7 @@ export default function NovedadPost() {
   /* "← Novedades": like the browser's Back button when the page before
      this one, in this tab, is the list (so the list opens where the reader
      was). Opened any other way (a shared link, a new tab), it goes to
-     /novedades. A click with Ctrl, Cmd, Shift or the middle button keeps
+     the list (/novedades, or the view mode's). A click with Ctrl, Cmd, Shift or the middle button keeps
      the browser's own behaviour (e.g. open in a new tab). */
   const fromList = cameFromList(location.state)
   function onBack(e: MouseEvent<HTMLAnchorElement>) {
@@ -141,10 +159,10 @@ export default function NovedadPost() {
   }
 
   return (
-    <AreaLayout current="novedades">
+    <ReaderFrame current="novedades">
       <main className={styles.main}>
         <div className={styles.back}>
-          <Link className={styles.backLink} to="/novedades" onClick={onBack}>
+          <Link className={styles.backLink} to={reader.listPath} onClick={onBack}>
             <span aria-hidden="true">←{' '}</span>Novedades
           </Link>
         </div>
@@ -161,7 +179,7 @@ export default function NovedadPost() {
         ) : !current.post ? (
           <div className={styles.message + ' ' + styles.isInverted}>
             <h1 className={styles.messageLead}>{NOT_FOUND}</h1>
-            <Link className={styles.messageBtn} to="/novedades">Ver novedades</Link>
+            <Link className={styles.messageBtn} to={reader.listPath}>Ver novedades</Link>
           </div>
         ) : (
           <div className={styles.posts}>
@@ -179,7 +197,7 @@ export default function NovedadPost() {
           </div>
         )}
       </main>
-    </AreaLayout>
+    </ReaderFrame>
   )
 }
 

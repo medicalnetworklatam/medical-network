@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase.ts'
 import { useAuth } from '../lib/auth.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import { authorName, needsName, PROFILE_COLUMNS, useProfile, type Profile } from '../lib/profile.ts'
-import { safeInternalPath } from '../lib/safePath.ts'
+import { afterNameStep, homeFor } from '../lib/landing.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import AuthLayout from './AuthLayout.tsx'
 import SessionButton from './SessionButton.tsx'
@@ -71,10 +71,10 @@ export default function Perfil() {
       setLast(data.last_names ?? '')
 
       // Sent here by the name step: go on to where they were going (only an
-      // address on this site). First time without one: Novedades. Changing
-      // the name later: stay here.
-      const wanted = safeInternalPath(came?.from)
-      const next = wanted && !wanted.startsWith('/perfil') ? wanted : firstTime ? '/novedades' : null
+      // address on this site). First time without one: their first page
+      // (/admin for admins, /novedades for clients). Changing the name
+      // later: stay here.
+      const next = afterNameStep(came?.from, firstTime, data)
       if (next) navigate(next, { replace: true })
       else setSaved(true)
     } catch (err) {
@@ -133,7 +133,9 @@ export default function Perfil() {
 
       {!firstTime && (
         <p className={styles.links}>
-          <Link className={styles.link} to="/novedades">Volver a novedades</Link>
+          {homeFor(profile) === '/admin'
+            ? <Link className={styles.link} to="/admin">Volver a administración</Link>
+            : <Link className={styles.link} to="/novedades">Volver a novedades</Link>}
         </p>
       )}
     </AuthLayout>

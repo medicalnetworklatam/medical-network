@@ -1,0 +1,114 @@
+/* ------------------------------------------------------------------
+   "Ver como cliente" (ViewAsLayout.tsx): the frame of Novedades, the
+   full post and the chat when an admin sees them as a client of one
+   Bundesland. No dark column: a dark banner with the sentence, "Salir"
+   and "Cerrar sesión", the two tabs under it, then the page.
+   Colours: the admin top bar's (--paper and --ink), none of the five
+   colours with a meaning. Lines on the dark banner are drawn in the
+   words' colour, as in the dark column.
+
+   Phone (up to 700px): the sentence on its own lines, the two buttons
+   under it; the tabs share the width.
+
+   Rule for this file: the site loads every page's CSS at once, so
+   nothing here may target html, body, * or :root directly.
+------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.banner {
+  --rule: color-mix(in srgb, var(--ink) 28%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px calc(var(--gutter) - 14px) 10px var(--gutter);
+  background: var(--paper);
+  color: var(--ink);
+}
+.banner-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
+  font: 700 clamp(16px, 1.3vw, 20px) / 1.3 var(--font-grotesk);
+  overflow-wrap: break-word;
+}
+.banner-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* "Salir" and "Cerrar sesión": the admin top bar's chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 clamp(17px, 1.25vw, 22px) / 1 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+}
+.chip:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+.chip:disabled { opacity: .6; cursor: wait; }
+
+/* The two tabs, on the dark background, split by thin lines; the open one
+   is an inverted cell */
+.tabs {
+  --rule: color-mix(in srgb, var(--ink) 28%, transparent);
+  display: flex;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}
+.tab {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px var(--gutter);
+  border-right: 1px solid var(--rule);
+  color: var(--ink);
+  font: 700 13px / 1.2 var(--font-grotesk);
+  letter-spacing: .16em;
+  text-decoration: none;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.tab:hover { text-decoration: underline; text-underline-offset: .25em; }
+.tab.is-current { background: var(--ink); color: var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.tab.is-current:focus-visible { outline-color: var(--accent); }
+
+/* The page's side: its <main> fills the rest of the height */
+.content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.content > * { flex: 1 0 auto; }
+
+@media (max-width: 700px) {
+  .banner { padding: 10px calc(var(--gutter) - 8px) 10px var(--gutter); }
+  .banner-text { flex-basis: 100%; }
+  .chip { padding: 8px 12px; }
+  .tab { flex: 1 1 50%; padding-inline: var(--gutter); letter-spacing: .1em; }
+}

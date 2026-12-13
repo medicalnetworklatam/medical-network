@@ -9,6 +9,7 @@ import { usePageChrome } from './home/callBar.ts'
 import VideoFacade from './vsl/VideoFacade.tsx'
 import { useNoIndex, useVslCallBar } from './vsl/vslChrome.ts'
 import { useAuth } from '../lib/auth.ts'
+import { useHomePath } from '../lib/useHomePath.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { vsl } from '../content/vsl.ts'
 import type { HomePhoto } from '../content/home.ts'
@@ -74,6 +75,8 @@ export default function Vsl() {
   usePageTitle('Medical Network')
   useNoIndex()
   const { session, loading } = useAuth()
+  /* "Mi área": /admin for admins, /novedades for clients */
+  const area = useHomePath()
 
   const rootRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
@@ -96,9 +99,11 @@ export default function Vsl() {
         <div className={styles.headerInner}>
           <p className={styles.brand}>{topBar.name}</p>
           {loading ? null : session ? (
-            <Link className={own.enter} to="/novedades">
-              <span className={own.enterMain}>{topBar.myArea}</span>
-            </Link>
+            area && (
+              <Link className={own.enter} to={area}>
+                <span className={own.enterMain}>{topBar.myArea}</span>
+              </Link>
+            )
           ) : (
             <Link className={own.enter} to="/iniciar-sesion">
               <span className={own.enterAsk}>{topBar.question}</span>{' '}

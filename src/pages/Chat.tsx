@@ -1,11 +1,12 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import PostBoard from './PostBoard.tsx'
-import AreaLayout from './AreaLayout.tsx'
+import ReaderFrame from './ReaderFrame.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { useAuth } from '../lib/auth.ts'
 import { authorName, useProfile } from '../lib/profile.ts'
-import { MAP_SHAPES } from '../estados/mapShapes.ts'
+import { useReader } from '../lib/reader.ts'
+import { stateName } from '../lib/viewAs.ts'
 import board from './Comunidad.module.css'
 import styles from './Chat.module.css'
 
@@ -15,7 +16,11 @@ import styles from './Chat.module.css'
     - Paid member with a state: their state's chat.
     - Paid member without a state: "Elige tu estado".
     - Free member: the same message as on the board, and no request.
-    - Admin: a list to pick any state; reads and posts in the chosen one.
+    - Admin: only in "Ver como cliente" (DECISIONS.md, 13 Dec 2026, late
+      night), at /admin/vista/<state>/chat: the address's state, in the
+      view mode's banner (ReaderFrame). They read and write there as
+      "Equipo MNL" (the database sets that) and keep their "Eliminar" on
+      every message. Admins are sent away from /chat itself (landing.ts).
     The database (RLS) decides in the end what each person reads and posts. */
 export default function Chat() {
   const { session } = useAuth()
@@ -23,13 +28,11 @@ export default function Chat() {
   const userId = session?.user.id ?? null
   const isAdmin = profile?.is_admin === true
   const canRead = profile?.plan === 'paid' || isAdmin
-
-  // Admins only: the state picked in the list (starts on their own, if any)
-  const [picked, setPicked] = useState(() => profile?.main_state ?? '')
-  const stateId = (isAdmin ? picked : profile?.main_state) || null
+  const reader = useReader()
+  const stateId = reader.stateId
   /* German name of the state, '' when there is none */
-  const name = MAP_SHAPES.find((s) => s.id === stateId)?.name ?? ''
-  usePageTitle((name ? 'Chat de ' + name : 'Chat') + ' · Medical Network')
+  const name = stateName(stateId)
+  usePageTitle(reader.viewAs ? 'Vista de cliente · Administración' : (name ? 'Chat de ' + name : 'Chat') + ' · Medical Network')
 
 
   /* The title's size comes from its longest word ("Mecklenburg-" counts
@@ -41,7 +44,7 @@ export default function Chat() {
   const titleStyle = { '--title-chars': titleChars } as CSSProperties
 
   return (
-    <AreaLayout current="chat">
+    <ReaderFrame current="chat">
       <main className={board.main}>
         <div className={board.head}>
           {/* Read as one heading: "Chat de Bayern" / "Chat" */}
@@ -64,21 +67,6 @@ export default function Chat() {
           <p className={board.message}>La comunidad es para miembros con el paquete completo.</p>
         ) : (
           <div className={board.board}>
-            {isAdmin && (
-              <div className={styles.picker}>
-                <label className={styles.pickerLabel} htmlFor="chat-state">Estado</label>
-                <select
-                  id="chat-state" className={styles.select}
-                  value={picked} onChange={(e) => setPicked(e.target.value)}
-                >
-                  <option value="">Elige un estado</option>
-                  {MAP_SHAPES.map((s) => (
-                    <option key={s.id} value={s.id} lang="de">{s.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             {stateId ? (
               <PostBoard
                 key={userId + ':' + stateId}
@@ -87,8 +75,6 @@ export default function Chat() {
                 shownName={authorName(profile.first_name ?? '', profile.last_names ?? '')}
                 state={stateId}
               />
-            ) : isAdmin ? (
-              <p className={board.message}>Elige un estado para ver su chat.</p>
             ) : (
               <div className={board.message + ' ' + board.isInverted + ' ' + styles.choose}>
                 <p>Elige tu estado para entrar en su chat.</p>
@@ -98,6 +84,6 @@ export default function Chat() {
           </div>
         )}
       </main>
-    </AreaLayout>
+    </ReaderFrame>
   )
 }

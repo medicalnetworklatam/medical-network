@@ -39,6 +39,8 @@ import AdminNovedad from './pages/AdminNovedad.tsx'
 import AdminNovedadTexto from './pages/AdminNovedadTexto.tsx'
 import AdminNovedadArchivos from './pages/AdminNovedadArchivos.tsx'
 import AdminDiagnostico from './pages/AdminDiagnostico.tsx'
+import AdminVista from './pages/AdminVista.tsx'
+import ViewAs, { ViewAsStart } from './pages/ViewAs.tsx'
 
 // The state picker used to keep the chosen states in this browser only
 // ("mn_estados"). The state is now saved to the account: remove the old copy.
@@ -72,15 +74,20 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/nueva-contrasena" element={<NuevaContrasena />} />
 
             {/* Need a login: logged-out visitors go to /iniciar-sesion, and
-                logged-in users without a first name to /perfil first */}
+                logged-in users without a first name to /perfil first. Admins
+                opening a page drawn inside the dark column (or /estados, or
+                any address under them) go to /admin (src/lib/landing.ts). */}
             <Route element={<RequireLogin />}>
               <Route path="/perfil" element={<Perfil />} />
               <Route path="/estados" element={<Estados />} />
+              {/* An address under the map or Mis documentos: the page itself */}
+              <Route path="/estados/*" element={<Navigate to="/estados" replace />} />
               <Route path="/novedades" element={<Novedades />} />
               <Route path="/novedades/:id" element={<NovedadPost />} />
               {/* Mi expediente and its screens (/expediente/1, /sobre…) */}
               <Route path="/expediente/*" element={<Expediente />} />
               <Route path="/documentos" element={<Documentos />} />
+              <Route path="/documentos/*" element={<Navigate to="/documentos" replace />} />
               {/* Comunidad MNL is hidden for now (DECISIONS.md, 30 Nov
                   2026), for everyone: its page, code and posts stay.
                   "replace": /comunidad is swapped for /novedades in the
@@ -112,6 +119,19 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/admin/novedades/:id/*" element={<AdminNovedad />} />
                 {/* The owner's diagnostic for his sales calls: nothing stored */}
                 <Route path="/admin/diagnostico" element={<AdminDiagnostico />} />
+                {/* "Ver como cliente" (DECISIONS.md, 13 Dec 2026, late night):
+                    pick a state, then its Novedades and chat as a paid
+                    client of that state sees them. The state is only in
+                    the address (src/lib/viewAs.ts). */}
+                <Route path="/admin/vista" element={<AdminVista />} />
+                <Route path="/admin/vista/:estado" element={<ViewAs />}>
+                  <Route path="novedades" element={<Novedades />} />
+                  <Route path="novedades/:id" element={<NovedadPost />} />
+                  <Route path="chat" element={<Chat />} />
+                  {/* The state's address itself, or anything else under it */}
+                  <Route index element={<ViewAsStart />} />
+                  <Route path="*" element={<ViewAsStart />} />
+                </Route>
               </Route>
             </Route>
 

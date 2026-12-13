@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase.ts'
 import { useAuth } from '../lib/auth.ts'
 import { authErrorMessage, MISSING_CONFIG } from '../lib/authErrors.ts'
 import { safeInternalPath } from '../lib/safePath.ts'
+import { useProfile } from '../lib/profile.ts'
+import { landingAfterLogin } from '../lib/landing.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import AuthLayout from './AuthLayout.tsx'
 import Loading from './Loading.tsx'
@@ -13,6 +15,7 @@ import styles from './Auth.module.css'
 export default function IniciarSesion() {
   usePageTitle('Iniciar sesión · Medical Network')
   const { session, loading } = useAuth()
+  const { status, profile } = useProfile()
   const location = useLocation()
   const came = location.state as { from?: unknown; signedOut?: unknown } | null
 
@@ -26,8 +29,15 @@ export default function IniciarSesion() {
 
   if (loading) return <Loading />
   // Logged in (already, or just now): go to the page they wanted, but only
-  // if it's an address on this site; otherwise to Novedades.
-  if (session) return <Navigate to={safeInternalPath(came?.from) ?? '/novedades'} replace />
+  // if it's an address on this site, at once. Otherwise to their first page:
+  // /admin for admins, /novedades for clients (landing.ts), so this waits
+  // for the profile. It never waits for ever: when the profile can't be
+  // loaded or doesn't exist, it goes to /novedades, whose guard shows the
+  // message, as before ("Tu cuenta no está lista…" or the error).
+  if (session) {
+    if (safeInternalPath(came?.from) === null && status === 'loading') return <Loading />
+    return <Navigate to={landingAfterLogin(came?.from, status === 'ready' ? profile : null)} replace />
+  }
 
   function fail(message: string, field: 'email' | 'password', ref: RefObject<HTMLInputElement | null>) {
     setError(message)

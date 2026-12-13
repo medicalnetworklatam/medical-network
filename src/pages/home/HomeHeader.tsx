@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { Link } from 'react-router'
 import SessionButton from '../SessionButton.tsx'
 import { useAuth } from '../../lib/auth.ts'
+import { useHomePath } from '../../lib/useHomePath.ts'
 import { home, sections } from '../../content/home.ts'
 import { Rich } from './Rich.tsx'
 import CallLink from './CallLink.tsx'
@@ -17,6 +18,8 @@ import styles from '../Home.module.css'
     any script, and scroll smoothly only when "reduce motion" is off. */
 export default function HomeHeader({ ref }: { ref?: Ref<HTMLElement> }) {
   const { session, loading } = useAuth()
+  /* "Mi área": /admin for admins, /novedades for clients */
+  const area = useHomePath()
 
   return (
     <header className={styles.header} ref={ref}>
@@ -36,7 +39,7 @@ export default function HomeHeader({ ref }: { ref?: Ref<HTMLElement> }) {
         <div className={styles.headerSession}>
           {loading ? null : session ? (
             <>
-              <Link className={styles.navLink} to="/novedades">{home.header.myArea}</Link>
+              {area && <Link className={styles.navLink} to={area}>{home.header.myArea}</Link>}
               <SessionButton className={styles.navLink} />
             </>
           ) : (

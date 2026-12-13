@@ -596,6 +596,34 @@
 .big-link:focus-visible { outline: 3px solid var(--ink); outline-offset: -9px; }
 .big-link.is-alerta:focus-visible { outline-color: var(--on-alerta); }
 
+/* "Ver como cliente" (/admin/vista): the 16 Bundesländer as square
+   outline buttons, 4 per row (2 on a phone), so all 16 fit on one screen.
+   A hyphenated name breaks after its hyphen. */
+.state-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.state-item { display: flex; min-width: 0; }
+.state-link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font: 700 17px / 1.2 var(--font-grotesk);
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+.state-link:hover { background: var(--accent); color: var(--ink); }
+.state-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 /* Estado, Ruta, Plan: one ruled row each */
 .setting {
   display: flex;
@@ -1132,6 +1160,8 @@ legend.label { margin-bottom: 8px; padding: 0; }
   .estado-grid > .setting { gap: 8px; padding-block: 12px 14px; }
   .estado-grid .setting-value strong { margin-top: 2px; font-size: 20px; }
   .head.is-compact { padding: 12px var(--gutter); gap: 6px 12px; }
+  .state-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .state-link { min-height: 48px; padding: 8px 12px; font-size: 16px; }
   /* several buttons on a file (Arriba, Abajo, Quitar): under its name */
   .docs-list .file-item > .file-btns:has(> :nth-child(2)) {
     grid-column: 1 / -1;

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../lib/auth.ts'
-import { needsName, useProfile } from '../lib/profile.ts'
+import { useProfile } from '../lib/profile.ts'
+import { adminRedirect, nameStepRedirect } from '../lib/landing.ts'
 import AuthLayout from './AuthLayout.tsx'
 import Loading from './Loading.tsx'
 import SessionButton from './SessionButton.tsx'
@@ -10,7 +11,9 @@ import styles from './Auth.module.css'
 /** Wraps every page that needs a login. Logged-out visitors go to the login
     screen, which remembers where they wanted to go. Logged-in users wait for
     their profile; without a first name they do the name step (/perfil) first,
-    which then sends them on to where they were going. */
+    which then sends them on to where they were going. Then admins opening a
+    client-only page (any page drawn inside the dark column, or /estados)
+    go to /admin (landing.ts; DECISIONS.md, 13 Dec 2026, late night). */
 export default function RequireLogin() {
   const { session, loading } = useAuth()
   const { status, profile } = useProfile()
@@ -36,9 +39,10 @@ export default function RequireLogin() {
     )
   }
 
-  if (needsName(profile) && location.pathname !== '/perfil') {
-    return <Navigate to="/perfil" replace state={{ from }} />
-  }
+  const nameStep = nameStepRedirect(profile, location.pathname)
+  if (nameStep) return <Navigate to={nameStep} replace state={{ from }} />
+  const adminTo = adminRedirect(location.pathname, profile.is_admin === true)
+  if (adminTo) return <Navigate to={adminTo} replace />
   return <Outlet />
 }
 
