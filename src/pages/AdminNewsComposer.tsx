@@ -11,7 +11,7 @@ import {
   composerProblem, publishPost, scheduleMoment,
   type ChosenFile, type FileState, type PostFields, type PublishRun, type PublishSteps,
 } from '../lib/publishNews.ts'
-import { photoPreview, removeNewsFile, uploadNewsFile } from '../lib/newsUpload.ts'
+import { filePreview, photoPreview, removeNewsFile, uploadNewsFile } from '../lib/newsUpload.ts'
 import admin from './Admin.module.css'
 import styles from './AdminNewsComposer.module.css'
 
@@ -21,9 +21,13 @@ interface Item {
   file: File
   name: string
   kind: FileKind
-  /** A photo's small preview, made on the device ("data:"); null while it
-      is made, or when it can't be (the tile says "Foto") */
+  /** A small preview made on the device ("data:"): a photo, a PDF's first
+      page or a video's frame (migration 12); null while it is made, or
+      when it can't be (the tile says "Foto", "PDF" or "Vídeo") */
   preview: string | null
+  /** A PDF's or a video's preview couldn't be made: the tile says
+      "Sin vista previa" (quietly; the file is uploaded anyway) */
+  noPreview: boolean
   /** A photo's description (its alt text), optional */
   description: string
   state: FileState
@@ -195,6 +199,7 @@ export default function AdminNewsComposer({ onPublished }: {
         name: file.name,
         kind: fileTypeOf(file)?.kind ?? 'pdf',
         preview: null,
+        noPreview: false,
         description: '',
         state: { status: 'waiting' },
       })
@@ -204,7 +209,7 @@ export default function AdminNewsComposer({ onPublished }: {
     setInvalid(null)
     setStatus(added.length === 1 ? 'Añadido: ' + added[0].name
       : added.length > 1 ? `Añadidos ${added.length} archivos.` : '')
-    // Photo previews, made on the device, one by one
+    // Photo previews, made on the device
     for (const item of added) {
       if (item.kind !== 'image') continue
       void photoPreview(item.file).then((preview) => {
@@ -212,6 +217,16 @@ export default function AdminNewsComposer({ onPublished }: {
         setItems((list) => list.map((i) => (i.key === item.key ? { ...i, preview } : i)))
       })
     }
+    // PDF and video previews (first page, a frame), one after the other, so
+    // the device never reads several big files at once
+    void (async () => {
+      for (const item of added) {
+        if (item.kind === 'image') continue
+        const preview = await filePreview(item.file)
+        if (!mounted.current) return
+        setItems((list) => list.map((i) => (i.key === item.key ? { ...i, preview, noPreview: !preview } : i)))
+      }
+    })()
   }
 
   /* ---------- Moving and removing tiles ---------- */
@@ -496,8 +511,10 @@ export default function AdminNewsComposer({ onPublished }: {
   )
 }
 
-/** One chosen file as a tile: its preview (a photo) or its kind and name
-    (a PDF or a video), its name, a photo's description, and "←", "→",
+/** One chosen file as a tile: its preview (a photo, a PDF's first page
+    with a small "PDF" mark, a video's frame with a play mark) or its kind
+    on a dark square ("Sin vista previa" under the word when a PDF's or a
+    video's picture couldn't be made), its name, a photo's description, and "←", "→",
     "Quitar". A file that failed shows why, in an inverted cell. All names
     are plain text. */
 function Tile({ item, index, count, disabled, removing, postTitle, onMove, onRemove, onDescribe }: {
@@ -523,6 +540,9 @@ function Tile({ item, index, count, disabled, removing, postTitle, onMove, onRem
         {item.preview
           ? <img className={styles.thumbImg} src={item.preview} alt="" />
           : <span className={styles.thumbWord} aria-hidden="true">{KIND_WORD[item.kind]}</span>}
+        {!item.preview && item.noPreview && <span className={styles.thumbHint}>Sin vista previa</span>}
+        {item.preview && item.kind === 'pdf' && <span className={styles.mark} aria-hidden="true">PDF</span>}
+        {item.preview && item.kind === 'video' && <span className={styles.mark + ' ' + styles.markPlay} aria-hidden="true" />}
         {(s.status === 'uploading' || s.status === 'done' || removing) && (
           <span className={styles.badge}>
             {removing ? 'Quitando…' : s.status === 'uploading' ? 'Subiendo…' : 'Subido'}

@@ -8,7 +8,7 @@ import { stateFilter, stateName, visibleToClientOf } from '../lib/viewAs.ts'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import {
-  filesCount, filesSummary, previewTiles, sortAttachments, BUCKET, LINK_SECONDS, type Attachment, type Tile,
+  filesCount, filesSummary, previewTiles, sortAttachments, tilePicture, BUCKET, LINK_SECONDS, type Attachment, type Tile,
 } from '../lib/newsFiles.ts'
 import { readListScroll, saveListScroll, type FromList } from '../lib/listScroll.ts'
 import { commentsCount } from '../lib/postText.ts'
@@ -207,13 +207,15 @@ export default function Novedades() {
   )
 }
 
-/** One signed link for every small copy shown on the page (at most 4 per
-    post), all made in ONE request. The storage service makes a link only
-    for a file the reader may read (migration 6). If the request fails, the
-    posts are still shown and their photos show a "Foto" tile. */
+/** One signed link for every preview shown on the page (photos' small
+    copies, PDFs' first pages and videos' frames, all in news-files; at most
+    4 per post), all made in ONE request. The storage service makes a link
+    only for a file the reader may read (migrations 6 and 12). If the
+    request fails, the posts are still shown and their tiles show "Foto",
+    "PDF" or "Vídeo". */
 async function thumbLinks(client: NonNullable<typeof supabase>, posts: NewsPost[]): Promise<Links> {
   const paths = posts.flatMap((p) =>
-    previewTiles(sortAttachments(p.news_attachments ?? [])).flatMap((t) => (t.kind === 'thumb' ? [t.path] : [])))
+    previewTiles(sortAttachments(p.news_attachments ?? [])).flatMap((t) => tilePicture(t) ?? []))
   if (paths.length === 0) return {}
   try {
     const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS)
@@ -313,14 +315,28 @@ const TILES_LAYOUT: Record<number, string> = {
 }
 
 /** One tile of the file area: a photo's small copy (cropped to its tile),
-    "FOTO" for a photo without one (or whose link failed), "PDF", "VÍDEO"
-    (videos never have a small copy), or the black tile with a number. Decoration only: the summary is read
-    instead. */
+    a PDF's first page with a small "PDF" mark, a video's frame with a play
+    mark (migration 12), "FOTO", "PDF" or "VÍDEO" for a file without one
+    (or whose link failed), or the black tile with a number. Decoration
+    only: the summary is read instead. */
 function TileCell({ tile, links }: { tile: Tile; links: Links }) {
   if (tile.kind === 'thumb' && links[tile.path]) {
     return (
       <span className={styles.tile}>
         <img className={styles.tileImg} src={links[tile.path]} alt="" loading="lazy" decoding="async" />
+      </span>
+    )
+  }
+  if ((tile.kind === 'pdf' || tile.kind === 'video') && tile.path && links[tile.path]) {
+    return (
+      <span className={styles.tile + ' ' + styles.tileMarked}>
+        <img
+          className={styles.tileImg + (tile.kind === 'pdf' ? ' ' + styles.isPage : '')}
+          src={links[tile.path]} alt="" loading="lazy" decoding="async"
+        />
+        {tile.kind === 'pdf'
+          ? <span className={styles.tileMark}>PDF</span>
+          : <span className={styles.tileMark + ' ' + styles.isPlay} />}
       </span>
     )
   }

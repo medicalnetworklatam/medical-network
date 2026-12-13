@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node tests/adminLogic.test.ts && node tests/safePath.test.ts && node tests/linkify.test.ts && node tests/newsFiles.test.ts && node tests/clientFiles.test.ts && node tests/checklistTemplate.test.ts && node tests/placeholders.test.ts && node tests/expediente.test.ts && node tests/curriculum.test.ts && node tests/initials.test.ts && node tests/postText.test.ts && node tests/diagnostico.test.ts && node tests/richText.test.ts && node tests/landing.test.ts && node tests/viewAs.test.ts && node tests/publishNews.test.ts && node tests/newsOrder.test.ts && node tests/notifications.test.ts",
+    "test": "node tests/adminLogic.test.ts && node tests/safePath.test.ts && node tests/linkify.test.ts && node tests/newsFiles.test.ts && node tests/filePreview.test.ts && node tests/clientFiles.test.ts && node tests/checklistTemplate.test.ts && node tests/placeholders.test.ts && node tests/expediente.test.ts && node tests/curriculum.test.ts && node tests/initials.test.ts && node tests/postText.test.ts && node tests/diagnostico.test.ts && node tests/richText.test.ts && node tests/landing.test.ts && node tests/viewAs.test.ts && node tests/publishNews.test.ts && node tests/newsOrder.test.ts && node tests/notifications.test.ts",
     "preview": "vite preview",
     "checklist-sql": "node scripts/checklist-to-sql.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1"

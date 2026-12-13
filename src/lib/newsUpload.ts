@@ -9,20 +9,27 @@
        news-files, videos in news-videos); the file's own name is never in
        the path;
      - then a photo's small copy; if that fails, the photo is removed again;
+     - or, for a PDF or a video, its preview (the first page, or a frame;
+       migration 12, src/lib/previewUpload.ts). If no preview can be made
+       or uploaded, the file is saved without one (it keeps today's tile);
      - then its news_attachments row; if that fails, the file (and the
-       small copy) are removed again, so no file is left without its row.
+       small copy or preview) are removed again, so no file is left without
+       its row.
 
-   Also the small preview a chosen photo shows on the screen, made on the
-   device. It is a "data:" picture, because the site's security headers
-   (public/_headers) allow images from our site, "data:" and Supabase only,
-   not the browser's "blob:" addresses. Browser only (canvas). */
+   Also the small preview a chosen file shows on the screen, made on the
+   device (a photo, a PDF's first page, a video's frame). It is a "data:"
+   picture, because the site's security headers (public/_headers) allow
+   images from our site, "data:" and Supabase only, not the browser's
+   "blob:" addresses. Browser only (canvas). */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { dataErrorMessage, NOT_ALLOWED } from './dataErrors.ts'
 import {
-  bucketOf, fileTypeOf, filePath, prepareFile, shortName, storageErrorMessage, thumbPath,
+  bucketOf, fileTypeOf, filePath, prepareFile, shortName, storageErrorMessage, storageRemovals, thumbPath,
   ATTACHMENT_COLUMNS, BUCKET, type Attachment,
 } from './newsFiles.ts'
+import { dataUrlOf, makePreview } from './filePreview.ts'
+import { uploadNewsPreview } from './previewUpload.ts'
 import type { StepResult } from './publishNews.ts'
 
 /** Spanish message when the database refuses an attachment row */
@@ -66,8 +73,11 @@ export async function uploadNewsFile(
         await db.storage.from(BUCKET).remove([path]).catch(() => undefined)
         return { ok: false, error: storageErrorMessage(small.error) }
       }
+    } else {
+      // A PDF's or a video's preview (null when it can't be made)
+      thumb = await uploadNewsPreview(db, postId, ready.kind, ready.blob)
     }
-    const uploaded = thumb ? [path, thumb] : [path]
+    const uploaded = storageRemovals({ kind: ready.kind, path, thumb_path: thumb })
 
     const row = {
       post_id: postId,
@@ -82,7 +92,7 @@ export async function uploadNewsFile(
     const { data, error } = await db
       .from('news_attachments').insert(row).select(ATTACHMENT_COLUMNS).maybeSingle<Attachment>()
     if (error || !data) {
-      await db.storage.from(bucket).remove(uploaded).catch(() => undefined)
+      for (const part of uploaded) await db.storage.from(part.bucket).remove(part.paths).catch(() => undefined)
       return { ok: false, error: error ? rowErrorMessage(error) : 'No se guardó el archivo. Inténtalo de nuevo.' }
     }
     return { ok: true, value: data.id }
@@ -100,8 +110,10 @@ export async function removeNewsFile(db: SupabaseClient, attachmentId: string): 
       .select('kind, path, thumb_path').maybeSingle<Pick<Attachment, 'kind' | 'path' | 'thumb_path'>>()
     if (error) return { ok: false, error: rowErrorMessage(error) }
     if (data) {
-      const paths = data.thumb_path ? [data.path, data.thumb_path] : [data.path]
-      await db.storage.from(bucketOf(data.kind)).remove(paths).catch(() => undefined)
+      // The file in its bucket, and its preview in news-files
+      for (const part of storageRemovals(data)) {
+        await db.storage.from(part.bucket).remove(part.paths).catch(() => undefined)
+      }
     }
     return { ok: true, value: undefined }
   } catch (err) {
@@ -112,6 +124,18 @@ export async function removeNewsFile(db: SupabaseClient, attachmentId: string): 
 /** The longest side of a tile's preview, in pixels (tiles are about 150 px
     wide; twice that for sharp screens) */
 const PREVIEW_SIDE = 320
+
+/** A small preview of a chosen PDF (its first page) or video (a frame),
+    as a "data:" picture made on the device by the same steps as the
+    uploaded preview. null when it can't be made (the tile then shows
+    "PDF" or "Vídeo" and says "Sin vista previa"). Nothing is sent
+    anywhere. */
+export async function filePreview(file: File): Promise<string | null> {
+  const kind = fileTypeOf(file)?.kind
+  if (kind !== 'pdf' && kind !== 'video') return null
+  const picture = await makePreview(kind, file)
+  return picture ? dataUrlOf(picture) : null
+}
 
 /** A small preview of a chosen photo, as a "data:" picture made on the
     device, upright and without hidden data. null when the browser can't
