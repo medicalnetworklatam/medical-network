@@ -15,6 +15,30 @@ Last updated: 13 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 13 Dec 2026 (late night): the admin area, real file previews, example news, the intro video
+
+Ivan's answers (13 Dec 2026), after a meeting with the owner. Nothing below is built yet.
+
+**Administración**
+- **Admins land on `/admin`** after logging in (instead of `/novedades`), and admin screens have no dark column. Pages about one client's own data (Mi expediente, Mis documentos, Mi currículum) aren't offered to admins. Proposed by Claude: those addresses send an admin to `/admin`.
+- **The admin home is as simple as possible** (Ivan: the owner must see at a glance what he can do): a few big, clearly labelled tiles, not columns. Proposed by Claude, to confirm on the preview: Notificaciones (with the number of unread ones), Clientes, Publicar, Ver como cliente, Diagnóstico, and Cerrar sesión.
+- **"Ver como cliente"** (Ivan): an admin picks a Bundesland and sees Novedades and its chat as a paid client of that state sees them: published posts whose date has come, for that state and for all states. Not one specific client, and no personal pages. Proposed by Claude: a banner "Estás viendo la plataforma como un cliente de <Bundesland>" with "Salir"; admins can still comment and write in the chat there as "Equipo MNL", since that is where they answer clients. No database change: admins already read every post and every chat.
+- **A notifications panel** (Ivan): inside the admin area only, never by email, so it is not an "alert" in the sense of "Alerts (none in the first version)". Each admin marks their own as read. Events (Claude's list, accepted by Ivan), from clients only: a comment on a news post, a chat message, Mis dudas saved, a step ticked, a CV sent, a state chosen, the name step finished. Needs a database change. Reading per admin needs separate admin logins, so those come before this build (they were planned before the first real client anyway).
+- **Publishing in one step** (Ivan): one screen with the text, the files and "Publicar", or a later date. No drafts. This replaces "save the post first, then add files" (18 Nov) and the "published" box for new posts. A modern, social-media-style writing screen, for admins only; what clients see doesn't change. Proposed by Claude: the post stays hidden until every file is uploaded, so clients never see a half-finished post; a published post can still be hidden ("Ocultar"), because posts aren't deleted from the form and the demo cleanup (22 Nov) hides demo news.
+- **A pinned post** (for the intro video): admins can pin a post to the top of Novedades. Needs a database change.
+- **Task A plan, as agreed (13 Dec 2026):** every page drawn inside the dark column (`/novedades` and a full post, `/chat`, `/expediente`, `/documentos`, `/curriculum`, `/calendario`, `/contacto`, `/estados`) sends an admin to `/admin`; `/perfil` stays, and the name step still comes first. The column's "Administración" row and the chat's admin state picker go: "Ver como cliente" replaces them. Its addresses: `/admin/vista` (choose a state), then `/admin/vista/<state>/novedades`, `/admin/vista/<state>/novedades/<id>` and `/admin/vista/<state>/chat`, with the state as its short code. Admins keep their delete buttons there, to moderate. A hidden, scheduled or other-state post opened by its address shows "No encontramos esta novedad." The home tiles: Clientes ("Ver el avance de cada cliente y abrir su ficha."), Publicar ("Escribir una novedad para un estado o para todos."), Ver como cliente ("Ver las novedades y el chat de un estado como los ve un cliente."), Diagnóstico ("Para usar en la llamada de venta. No guarda nada.").
+
+**Real previews of files** (Ivan): photos, videos and PDFs in Novedades and in Mis documentos show a real preview (the photo, a frame of the video, the PDF's first page) instead of a word on black. This replaces "No picture of the first page" (30 Nov). Proposed by Claude: the preview is made in the admin's browser at upload and saved as a small picture next to the file, readable exactly when the file is (like the photos' small copies, 18 Nov); files uploaded earlier keep today's tile.
+
+**Example news** (Ivan): Claude researches and writes 2–3 real posts each for Baden-Württemberg, Niedersachsen and Berlin, where the first clients are, so the platform doesn't look empty: information that stays valid for a while, neither very specific nor very general. An exception to "the owner writes all the news". An admin publishes them through the form. Unlike the demo news, they stay after the cleanup.
+
+**Intro video** (Ivan): a video showing new clients how to use the platform, as a pinned post in Novedades, with Ivan's voice-over in Spanish. Made with code (animated zooms and highlights), not a screen recording. Proposed by Claude: Remotion, free for MNL (fewer than 4 people), built once the pinned post and the previews are merged, so it shows the final screens.
+
+**Outside the client area** (recorded, not built now)
+- **Panda Video:** for public videos only (the VSL), never inside the platform. The owner has no account yet. Choosing it is a new decision: an outside address in `_headers`, data leaving the EU and cookies (law firm).
+- **Workshop and Deadline Funnel:** a workshop planned around 17 Jan 2027 (not confirmed). The owner asked for Deadline Funnel by name; his course recommends it. The rule of 11 Dec applies (UWG): a countdown to the real workshop date is fine; a personal deadline that restarts or isn't real is not.
+- **The owner's Instagram course guides:** Ivan copies them himself before the access ends (about 6 months).
+
 ## Changes on 13 Dec 2026 (night): diagnostic fees not yet re-checked still count, with a label
 
 Ivan's decision (13 Dec 2026, option B), after the owner's answer of 12 Dec 2026.
