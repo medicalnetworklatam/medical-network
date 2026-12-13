@@ -181,7 +181,9 @@
   /* on a large monitor the cells stay in the content column; the line
      under them still runs the whole width */
   padding-inline: calc(var(--gutter) - var(--gutter-base));
-  background: linear-gradient(var(--rule), var(--rule)) content-box;
+  background:
+    linear-gradient(var(--rule), var(--rule)) content-box,
+    linear-gradient(var(--rule), var(--rule)) bottom / 100% 1px no-repeat border-box;
   border-bottom: 1px solid var(--rule);
 }
 .number {
