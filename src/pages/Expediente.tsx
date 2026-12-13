@@ -187,7 +187,9 @@ export default function Expediente() {
             Expediente<span aria-hidden="true">.</span>
           </h1>
         </div>
-        {content}
+        {/* On a large monitor, everything under the title sits in a framed
+            column (Expediente.module.css, .frame) */}
+        <div className={styles.frame}>{content}</div>
       </main>
     </AreaLayout>
   )

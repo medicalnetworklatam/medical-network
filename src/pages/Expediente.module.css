@@ -25,6 +25,28 @@
   --soft: color-mix(in srgb, var(--accent) 72%, transparent);
 }
 
+/* Everything under the title cell. On a large monitor (wider than an
+   iPad in landscape) it is one centred column of --client-content-w plus
+   the normal margins, with a thin ruled line on each side once the room
+   next to the dark column is wider than that: no row line runs to the
+   screen edge (Ivan, 13 Dec 2026). Inside it, the normal side margin. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+@media (min-width: 1367px) {
+  .frame {
+    --gutter: var(--gutter-base);
+    width: 100%;
+    max-width: calc(var(--client-content-w) + 2 * var(--gutter-base));
+    margin-inline: auto;
+    border-inline: 0 solid var(--rule);
+    border-inline-width: clamp(0px, (100vw - var(--col-w) - var(--client-content-w) - 2 * var(--gutter-base)) * 1000, 1px);
+  }
+}
+
 /* The CV link in step p2: a filled black block with cream text
    (DECISIONS.md, 21 Nov 2026, late). "Reintentar": a square outline. */
 .cv-btn,
