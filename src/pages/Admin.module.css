@@ -726,6 +726,9 @@
 }
 .confirm .primary-btn { border-color: var(--alerta); background: var(--alerta); color: var(--on-alerta); }
 .confirm .primary-btn:hover:not(:disabled) { border-color: var(--alerta-hover); background: var(--alerta-hover); color: var(--on-alerta); }
+/* "Eliminar novedad" (AdminNovedad.tsx): the same Alerta block outside the strip */
+.primary-btn.is-alerta { border-color: var(--alerta); background: var(--alerta); color: var(--on-alerta); }
+.primary-btn.is-alerta:hover:not(:disabled) { border-color: var(--alerta-hover); background: var(--alerta-hover); color: var(--on-alerta); }
 .confirm .small-btn { border-color: var(--ink); color: var(--ink); }
 .confirm .small-btn:hover:not(:disabled) { background: var(--ink); color: var(--accent); }
 .confirm .primary-btn:focus-visible,
