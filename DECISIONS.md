@@ -15,6 +15,17 @@ Last updated: 13 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 14 Dec 2026: how the intro video is made
+
+Ivan's decision (14 Dec 2026), after the tools research (project doc `docs/video-tools-research-2026-12.md`): the recommended option, Remotion with screenshots of the real site.
+
+- **Screens are screenshots of the site's own pages as they look on a computer** (Ivan, 14 Dec 2026: the platform is mainly for desktop, the landing page mainly for phones), at 1440 × 900 px at 2× sharpness, taken by a Playwright script (a tool that drives a browser by code). The video is 16:9 (1920 × 1080). **Remotion animates them:** a browser window drawn in code, zooms into the part being explained, highlights, short labels, one voice file per scene, Spanish subtitles drawn into the picture. This replaces "rebuilt in Remotion from the site's own pieces" (the script doc, 13 Dec 2026). Updating a scene = re-run the script and render again.
+- **Licence:** Remotion's Free License covers organizations of up to 3 people, freelancers included. MNL is 2 people, Ivan included (Ivan, 14 Dec 2026), so it is free. This corrects "free for MNL (fewer than 4 people)" (13 Dec 2026, late night), which didn't count Ivan. If MNL reaches 4 or more people while the video is still being changed, it needs a Company License seat ($25 per month per seat, December 2026).
+- **Proposed by Claude:** the screenshots show the made-up client "Lucía Andrade" (Baden-Württemberg, médico · título de fuera de la UE, paid) with made-up answers from a fake database inside the script, as Claude Code already does for pull-request screenshots. No new account, no password, no real data, and nothing written to the live database; the pages themselves are the site's real code.
+- **Proposed by Claude:** everything for the video lives in its own folder, `video/`, with its own packages. The website's build, tests, lint and `_headers` never use it. Ivan's voice recordings are not committed (the repository is public); the final render runs on Ivan's PC. The script is kept in the repository as `video/GUION.md`.
+- **Subtitles:** the words come from the script; Whisper, run locally, only finds the timing. **Audio:** cleaned in Audacity (noise reduction, loudness about −16 LUFS). **Export:** H.264, 1920 × 1080, about 1.5 Mbit/s video and 128 kbit/s audio (about 37 MB for 3 minutes), under the 50 MB limit.
+- **Order:** first the screenshots and the animated scenes with placeholder timing (no voice needed); then Ivan's voice, the subtitles' timing and the final render.
+
 ## Changes on 13 Dec 2026 (night, later): a content column on wide screens, stacked admin pages, deleting news posts
 
 Ivan's requests (13 Dec 2026). The details marked "proposed by Claude" are to confirm on the preview.
