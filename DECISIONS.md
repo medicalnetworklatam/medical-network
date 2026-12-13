@@ -15,6 +15,17 @@ Last updated: 13 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 13 Dec 2026 (night): diagnostic fees not yet re-checked still count, with a label
+
+Ivan's decision (13 Dec 2026, option B), after the owner's answer of 12 Dec 2026.
+
+- **The 10 Bundesländer whose exam fees are "por re-verificar"** (Bayern, Brandenburg, Bremen, Hamburg, Hessen, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt, Schleswig-Holstein, Thüringen) **count in the diagnostic's total and are marked "falta comprobar".** Verified, per the owner's fee table of 12 Dec 2026: Baden-Württemberg, Berlin, Niedersachsen, Nordrhein-Westfalen, Rheinland-Pfalz, Saarland.
+- **A fee with no official source at all stays "a confirmar"** and out of the total, as before.
+- This replaces "Fees that aren't verified follow the file's own rule: shown as 'a confirmar' … and left out of the total" (22 Nov 2026, evening). The code already counted these 10; what's new is the label and the wording.
+- **The sentence "verificadas en fuente oficial el 30/08/2026" goes** (the signature, the budget note and the note for Länder without a ficha). Proposed by the owner's Claude, to confirm on the preview: «Tasas comprobadas en la fuente oficial en Baden-Württemberg, Berlin, Niedersachsen, Nordrhein-Westfalen, Rheinland-Pfalz y Saarland. En los demás Länder, la cifra tiene fuente pero falta volver a comprobarla.»
+- **Built together with the port of the owner's diagnostic of 4 Dec 2026** (waiting for his HTML file), from his fee table of 12 Dec 2026 (project doc `cousin-tools/tasas-16-laender-2026-12-12.txt`).
+- Not chosen: re-checking the 10 now (A); leaving them out of the total (C). Reversible: one value per Land.
+
 ## Changes on 13 Dec 2026: the BW checklist template of 12 Dec
 
 - **The owner's template of 12 Dec 2026 replaces the 20 Nov one** (`content/checklists/bw-medico_drittstaat.json`, Baden-Württemberg, `medico_drittstaat`). The SQL is made by the script, `supabase/content/bw-medico_drittstaat.sql`.
