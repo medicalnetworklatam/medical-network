@@ -1,0 +1,146 @@
+/* ------------------------------------------------------------------
+   /admin/notificaciones (AdminNotificaciones.tsx): the notifications
+   panel, inside the admin frame (Admin.module.css draws the top bar, the
+   low title cell with "Actualizar", the list head and the messages).
+
+   Each day: a ruled heading cell ("HOY", "AYER", "VIERNES 11 DE
+   DICIEMBRE"), then one ruled cell per row: the time (German time) | the
+   "Nuevo" chip for unread rows, the client's name and what happened, the
+   start of a comment or message | an arrow. The whole cell is the link.
+
+   Unread rows: the "Nuevo" chip (Para ti, with its own text colour) and
+   bold text; read rows: plain text. So the difference is in words and
+   weight too, never only in colour.
+
+   Rule for this file: the site loads every page's CSS at once, so
+   nothing here may target html, body, * or :root directly. Colours only
+   from the tokens in src/styles/redesign.css.
+------------------------------------------------------------------- */
+
+/* The list's head: its title, then "Actualizar" and "Marcar todo como
+   leído" (on a phone, the buttons on their own line under the title) */
+.head { flex-wrap: wrap; }
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.day { min-width: 0; }
+
+.day-title {
+  margin: 0;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+/* a gap of a ruled line between two days */
+.day + .day .day-title { border-top: 1px solid var(--rule); margin-top: 18px; }
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+  min-height: 44px;
+  padding: 14px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+.row:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .2em;
+}
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+.time {
+  padding-top: 2px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* "Nuevo": Para ti (something new for you), with its own text colour */
+.chip {
+  display: inline-block;
+  padding: 3px 7px;
+  background: var(--para-ti);
+  color: var(--on-para-ti);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.line {
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.name { font-weight: 700; }
+.sentence { font-weight: 400; }
+.is-unread .sentence { font-weight: 700; }
+
+/* The start of a comment or message: secondary text, at most 2 lines */
+.excerpt {
+  display: -webkit-box;
+  max-width: 72ch;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.arrow {
+  font: 400 22px / 1 var(--font);
+  padding-top: 1px;
+}
+
+/* "Ver más" under the last day */
+.more {
+  display: flex;
+  justify-content: center;
+  padding: 18px var(--gutter) 28px;
+}
+
+/* An error or notice under the list head: some room around it */
+.cell-message { margin: 12px var(--gutter); }
+
+/* ---------- Phone ---------- */
+@media (max-width: 700px) {
+  .head > h2 { flex-basis: 100%; }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding-block: 12px;
+  }
+  /* the time on its own small line, over the rest */
+  .time { grid-column: 1; padding-top: 0; font-size: 13px; }
+  .what { grid-column: 1; }
+  .arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .line { font-size: 16px; }
+}

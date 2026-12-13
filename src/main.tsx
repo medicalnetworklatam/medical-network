@@ -27,6 +27,7 @@ import Documentos from './pages/Documentos.tsx'
 import Curriculum from './pages/Curriculum.tsx'
 import RequireAdmin from './pages/RequireAdmin.tsx'
 import AdminHome from './pages/AdminHome.tsx'
+import AdminNotificaciones from './pages/AdminNotificaciones.tsx'
 import AdminClientes from './pages/AdminClientes.tsx'
 import AdminCliente from './pages/AdminCliente.tsx'
 import AdminClienteEstado from './pages/AdminClienteEstado.tsx'
@@ -102,6 +103,8 @@ createRoot(document.getElementById('root')!).render(
               {/* Admins only: everyone else is sent to /novedades */}
               <Route element={<RequireAdmin />}>
                 <Route path="/admin" element={<AdminHome />} />
+                {/* What clients did (migration 13): read per admin */}
+                <Route path="/admin/notificaciones" element={<AdminNotificaciones />} />
                 <Route path="/admin/clientes" element={<AdminClientes />} />
                 <Route path="/admin/clientes/:id" element={<AdminCliente />} />
                 <Route path="/admin/clientes/:id/estado" element={<AdminClienteEstado />} />

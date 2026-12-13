@@ -17,7 +17,8 @@ and Claude Code never connects to Supabase.
 | `migrations/20261130120000_news_videos_comments.sql` | **Migration 9.** Videos in Novedades posts (kind `video` in `news_attachments` and the private storage bucket `news-videos`, MP4 and MOV, 50 MB) and comments under Novedades posts (the table `news_comments`), with their rules. Comments count towards the posting speed limit. Run it **once**, after migration 8. |
 | `migrations/20261130130000_expediente_seen_cv_submissions.sql` | **Migration 10.** The blue dot on "Mi expediente" (the table `expediente_seen` and the function `expediente_news()`, which takes no arguments) and the CV text a client sends to the MNL team (the table `cv_submissions`, with the form's data), with their rules. Run it **once**, after migration 9. |
 | `migrations/20261213120000_news_pinned.sql` | **Migration 11.** A pinned post in Novedades: the column `news_posts.pinned` (false by default), which only admins can set. It changes only the order of Novedades, never who sees a post. Run it **once**, after migration 10. |
-| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 14). Never edit these by hand. |
+| `migrations/20261213190000_admin_notifications.sql` | **Migration 13.** The notifications panel in Administración: the tables `notification_events` (what clients did, written only by the database's own triggers, read only by admins) and `notification_reads` ("read", per admin), and four functions for the panel. Run it **once**, after migration 12. |
+| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 16). Never edit these by hand. |
 | `tests/rls_check.sql` | **The RLS test.** Proves that clients can't see or change each other's data and that admins can do their job. Run it as often as you like. |
 | `templates/` | **Login emails and settings.** The Spanish invite and reset-password emails, plus the guide (`templates/README.md`) to the URL, password and email settings that logins need. |
 
@@ -83,7 +84,7 @@ run it again.
 "Unrestricted". `profiles` has the columns `first_name` and `last_names`
 and no `full_name`.
 
-Then **run the RLS test again** (section 13). It should still end with
+Then **run the RLS test again** (section 15). It should still end with
 `ALL RLS TESTS PASSED`.
 
 ## 3. Apply migration 3 (once)
@@ -95,7 +96,7 @@ Migration 3 makes these changes:
   can read. Admins still read every item.
 - **`is_admin`:** it can no longer be changed through the website, by
   anyone, admins included. It changes only here in the SQL Editor, by user ID
-  (see section 12). Admins keep changing plan, state and route from the admin
+  (see section 14). Admins keep changing plan, state and route from the admin
   screens.
 - A new private helper, `my_route()`, gives the checklist rule the user's own
   route (like `my_state()` does for news).
@@ -113,7 +114,7 @@ Steps:
 unit). Send me the message. If it says something **"already exists"**,
 migration 3 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Before real clients use the checklist:** every paid client needs both a
@@ -193,7 +194,7 @@ The one result row must say `rls_was_on` = **true**, `left_behind` =
 **false** and `website_cannot_run_it` = **true**. If any of the three is
 different, send me the row.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 ## 5. Apply migration 5 (once)
@@ -228,7 +229,7 @@ Steps:
 unit, the storage part included). Send me the message. If it says something
 **"already exists"**, migration 5 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the bucket and the rules** with these three queries (each in a new
@@ -302,7 +303,7 @@ unit). Send me the message. If it says **"column "thumb_path" of relation
 "news_attachments" already exists"**, migration 6 was already applied.
 Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -412,7 +413,7 @@ unit). Send me the message. If it says **"relation "checklist_templates"
 already exists"** or **"duplicate key value … routes_pkey"**, migration 7
 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -521,7 +522,7 @@ Steps:
 unit). Send me the message. If it says **"relation "client_documents"
 already exists"**, migration 8 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -646,7 +647,7 @@ Steps:
 unit). Send me the message. If it says **"relation "news_comments" already
 exists"**, migration 9 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -771,7 +772,7 @@ Steps:
 unit). Send me the message. If it says **"relation "expediente_seen"
 already exists"**, migration 10 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -876,7 +877,7 @@ unit). Send me the message. If it says **"column "pinned" of relation
 "news_posts" already exists"**, migration 11 was already applied. Don't run
 it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these two queries (each in a new query, or both
@@ -910,7 +911,91 @@ Expected: one row, `can_add` and `can_change` both
 `body, paid_only, pinned, published, published_at, state, title`, and
 `anon_rights` = `false`.
 
-## 12. Make yourself and your cousin admins
+## 13. Apply migration 13 (once)
+
+Apply it **after migration 12** (`20261213180000_file_previews.sql`, section
+12), and **before** merging the website change: the new `/admin` page asks
+for the unread notifications as soon as it opens.
+
+Migration 13 makes these changes (decision of 13 Dec 2026, late night, "A
+notifications panel", see DECISIONS.md):
+- **New table `notification_events`:** one row per thing a **client** did:
+  a comment on a news post, a message in a state chat, Mis dudas saved with
+  a different text, a step ticked, the CV sent (or sent again), a state
+  chosen on the map, the name step finished (first time only).
+  - **Who writes it:** only the database itself, through **triggers**
+    (code the database runs by itself when a row changes). The website has
+    no right to add, change or delete a row, so it can't forget or fake one.
+    Admins' own actions, and your work here in the SQL Editor, create none.
+  - **What a row holds:** who, what kind, when, and a link to the row it
+    came from. **Never** the text the client wrote: the panel reads a
+    comment or message live from its own table.
+  - **Deleting:** every link is "on delete cascade" (the event goes when
+    its source goes): deleting a comment, a chat message, a sent CV or the
+    client's account deletes its events; unticking a step deletes that
+    tick's event.
+  - **Who reads it:** admins only. Clients and logged-out visitors nothing.
+- **New table `notification_reads`:** which events each admin has read. An
+  admin reads and adds only their own rows; nobody changes or deletes one.
+  One admin's "read" never changes another admin's. (While you both use the
+  shared admin login, you share its "read" marks too.)
+- **Four functions** for the panel, which run with the **caller's** rights,
+  so a client gets nothing from them: `admin_notifications(before_id)` (a
+  page of 50), `admin_unread_notifications()` (for the number on the
+  tile), `mark_notifications_read(ids)` and
+  `mark_all_notifications_read(up_to)`.
+
+Steps:
+1. SQL Editor → **New query**.
+2. Open `supabase/migrations/20261213190000_admin_notifications.sql` and
+   copy **all** of it ("Copy raw file" on GitHub).
+3. Paste it and click **Run**.
+4. You should see **"Success. No rows returned"**.
+
+**If you get an error:** nothing was changed (the whole file runs as one
+unit). Send me the message. If it says **"relation "notification_events"
+already exists"**, migration 13 was already applied. Don't run it again.
+
+Then **run the RLS test** (section 15), with the newest `tests/rls_check.sql`
+from the repository. It should end with `ALL RLS TESTS PASSED`.
+
+**Check the change** with these two queries:
+
+```sql
+-- 1. Both tables have RLS on, and the website may only read events and
+--    add its own read marks
+select c.relname, c.relrowsecurity as rls_on,
+       has_table_privilege('authenticated', c.oid, 'INSERT') as website_adds_rows,
+       has_table_privilege('authenticated', c.oid, 'UPDATE') as website_changes,
+       has_table_privilege('authenticated', c.oid, 'DELETE') as website_deletes,
+       has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE') as anon_rights
+  from pg_class c
+ where c.oid in ('public.notification_events'::regclass, 'public.notification_reads'::regclass)
+ order by c.relname;
+```
+
+Expected: two rows, `notification_events` | `true` | `false` | `false` |
+`false` | `false` and `notification_reads` | `true` | `false` | `false` |
+`false` | `false`. (`notification_reads` shows `false` for adding rows
+because the website may send only one column, `event_id`.)
+
+```sql
+-- 2. The six triggers that write the events
+select t.tgrelid::regclass as on_table, t.tgname
+  from pg_trigger t
+ where t.tgname like 'note\_%' and not t.tgisinternal
+ order by 1, 2;
+```
+
+Expected: six rows: `profiles` | `note_profile`, `progress` | `note_tick`,
+`community_posts` | `note_chat_message`, `client_dudas` | `note_dudas`,
+`news_comments` | `note_news_comment`, `cv_submissions` | `note_cv` (in
+the database's own order).
+
+**Known:** events start from the moment the migration is applied. Nothing
+that clients did before it shows in the panel.
+
+## 14. Make yourself and your cousin admins
 
 Accounts are only created by admins, through **Invite user**. Public sign-ups
 are disabled in Supabase (**Authentication** settings, "Allow new users to
@@ -951,7 +1036,7 @@ admin. `plan`, `route` and the state can be changed by an admin in the admin
 screens, or by you here in the SQL Editor. A client can never change
 `plan`, `route` or `is_admin`, not even on their own profile.
 
-## 13. Run the RLS test
+## 15. Run the RLS test
 
 1. SQL Editor → **New query**. Paste **all** of `tests/rls_check.sql`, then
    click **Run**.
@@ -976,7 +1061,10 @@ screens, or by you here in the SQL Editor. A client can never change
   to the `client-files` bucket, in test clients' folders, and (migration 9) a few test videos to the `news-videos` bucket and test comments, with client H in Baden-Württemberg (only their storage rows, no real content). For migration 10 it adds two test
   steps on client B's checklist, "seen" rows and sent CVs for the test clients. For migration 11 the test admin adds four pinned
   test posts (a paid-only one for Bayern, one for Thüringen, a hidden one
-  and a scheduled one). Their names all start with `rls-test` /
+  and a scheduled one). Migration 13 has its own block in the file
+  (between "BEGIN Migration 13" and "END Migration 13"), with three more
+  fake logins of its own (clients I and J and a second admin), which it
+  deletes itself at the end of the block. Their names all start with `rls-test` /
   `[rls-test]`, or they belong to a fake login.
   - To make some client-layer changes and one "seen" date older, it
     switches off their date trigger for a moment, only for the test
@@ -988,7 +1076,8 @@ screens, or by you here in the SQL Editor. A client can never change
   fixed `search_path`, there are no views in `public`, and (since
   migration 9) no function in `public` or `private` takes a user ID.
 - **Checks:** it pretends to be each of them, the same way the website does
-  after a login, and runs 311 checks. (Before migration 11 there were 302,
+  after a login, and runs 329 checks. (Before migration 13 there were 311,
+  before migration 11 there were 302,
   before migration 10 there were 274,
   before migration 9 there were 238,
   before migration 8 there were 210,
@@ -996,7 +1085,7 @@ screens, or by you here in the SQL Editor. A client can never change
   before migration 6 there were 147,
   before migration 5 there were 124, before migration 4 there were 93,
   before migration 3 there were 75, and before migration 2 there were 46.
-  The new version only works once migration 11 is applied.)
+  The new version only works once migration 13 is applied.)
 - **Clean-up:** it deletes everything it created, the test files included.
   Supabase may refuse plain-SQL deletes on stored files ("use the Storage
   API instead"); the test switches that guard off for its own run only
@@ -1011,7 +1100,7 @@ screens, or by you here in the SQL Editor. A client can never change
 **Run it again** after every future migration that changes tables, grants
 or policies.
 
-## 14. Load a checklist template
+## 16. Load a checklist template
 
 Each of the owner's checklist templates is one JSON file in
 `content/checklists/`, named `<state>-<route>.json`
