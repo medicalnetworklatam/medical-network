@@ -117,6 +117,10 @@
   --home-shadow-big: 0 24px 60px -12px rgb(0 0 0 / .6);
 
   --home-font: "MNL Home Sans", system-ui, sans-serif;
+  /* The widest the page's parts that go past the 1280px frame (the hero
+     portrait, the carousels' faded cards) may reach: on a larger monitor
+     they keep the look they have at this width (13 Dec 2026, night, later) */
+  --home-wide: 1920px;
 
   background: var(--home-teal-dark);
   color: var(--home-cream);
@@ -639,7 +643,7 @@
 @media (min-width: 1024px) {
   .hero-portrait {
     position: absolute;
-    right: calc(-1 * max(0px, (100vw - 1280px) / 2));
+    right: calc(-1 * clamp(0px, (100vw - 1280px) / 2, (var(--home-wide) - 1280px) / 2));
     bottom: 0;
     width: var(--portrait);
   }

@@ -127,7 +127,22 @@
      same numbers, so the two always line up. */
   --media-inset: 17% 17% 19% 17%;
 
-  --gutter: clamp(16px, 2.6vw, 40px);
+  /* The side margin of a page's cells. Pages with a content column (see
+     below) make it wider on big screens; --gutter-base keeps the normal
+     value for cells inside a grid. */
+  --gutter-base: clamp(16px, 2.6vw, 40px);
+  --gutter: var(--gutter-base);
+
+  /* The content column (DECISIONS.md, 13 Dec 2026, night, later): on a
+     large monitor every page keeps its content inside an invisible,
+     centred column of this width; backgrounds, the dark column and ruled
+     lines still reach the edges. One value per kind of page, so a change
+     is one line. Each frame turns it into a wider --gutter:
+     max(var(--gutter-base), (<room> - <width>) / 2). */
+  --admin-content-w: 1000px;    /* admin pages (the client table needs about 900px) */
+  --client-content-w: 960px;    /* the light side of client pages, next to the dark column */
+  --auth-content-w: 1200px;     /* login screens and /perfil: both halves together */
+  --estados-content-w: 1312px;  /* /estados: as wide as the map's own box */
 }
 @media (max-width: 700px) {
   :root { --media-inset: 14% 8% 16% 8%; }

@@ -88,6 +88,9 @@
 @media (min-width: 1024px) {
   .carousel { --w: 320px; --gap: 24px; }
   .viewport {
+    /* on a very large monitor the faded cards stop at --home-wide
+       (Home.module.css) instead of the screen's edges */
+    margin-inline: calc(50% - min(50vw, var(--home-wide) / 2));
     overflow-x: clip;
     overflow-y: visible;
   }

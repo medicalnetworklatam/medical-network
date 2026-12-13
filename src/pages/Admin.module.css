@@ -11,11 +11,14 @@
              "ADMINISTRACIÓN / clientes." (low on a section page, with
              "Actualizar" on the right) | the page's cells: the big
              link-buttons of a hub filling the rest of the screen; the
-             client and news tables; Estado in three columns; Expediente,
-             Documentos, Fotos y PDF and the news form in two.
+             client and news tables. Estado, Expediente, Documentos,
+             Fotos y PDF and the news form are one column at every width
+             (13 Dec 2026, night, later).
+   Large monitors: the content stays in a centred column,
+             --admin-content-w (redesign.css), by making --gutter wider
+             (.page below); the ruled lines still reach the edges.
    Up to 900px: the tables turn every row into a block of
-             "label .... value" lines; Estado and the two-column pages
-             are stacked.
+             "label .... value" lines.
    Up to 700px: the big link-buttons are stacked.
 
    Rule for this file: the site loads every page's CSS at once, so
@@ -23,6 +26,8 @@
 ------------------------------------------------------------------- */
 
 .page {
+  /* The content column: wider side margins on a large monitor */
+  --gutter: max(var(--gutter-base), (100vw - var(--admin-content-w)) / 2);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -304,14 +309,21 @@
   line-height: 1.4;
   vertical-align: top;
 }
-.table th:first-child,
-.table td:first-child { padding-left: var(--gutter); }
-.table th:last-child,
-.table td:last-child { padding-right: var(--gutter); }
 .table .name-cell,
 .table .wrap-cell { overflow-wrap: break-word; }
 .table .nowrap-cell { white-space: nowrap; }
 .table th:first-child { width: 24%; }
+/* On a large monitor the table, with its row lines, stays inside the
+   content column (Ivan, 13 Dec 2026: the lines don't run to the edges) */
+.table {
+  --extra: calc(var(--gutter) - var(--gutter-base));
+  width: calc(100% - 2 * var(--extra));
+  margin-inline: var(--extra);
+}
+.table th:first-child,
+.table td:first-child { padding-left: var(--gutter-base); }
+.table th:last-child,
+.table td:last-child { padding-right: var(--gutter-base); }
 
 .client-link {
   display: inline-flex;
@@ -390,11 +402,9 @@
 }
 
 /* ---------- One client ---------- */
-/* Estado: Estado | Ruta | Plan side by side, each a ruled column with
-   the current value big; the confirmation opens inside its column */
+/* Estado: Estado, Ruta, Plan one under the other, each a ruled row with
+   the current value big; the confirmation opens inside its row */
 .estado-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--rule);
 }
 .estado-grid > .setting {
@@ -402,7 +412,7 @@
   padding: clamp(20px, 2.4vw, 34px) var(--gutter);
   border-top: 0;
 }
-.estado-grid > .setting + .setting { border-left: 1px solid var(--rule); }
+.estado-grid > .setting + .setting { border-top: 1px solid var(--rule); }
 .estado-grid .setting-value strong {
   display: block;
   margin-top: 4px;
@@ -412,13 +422,11 @@
 }
 .estado-grid .setting-row .select { min-width: 0; }
 
-/* Expediente, Documentos, Fotos y PDF: a column on the left (progress,
-   details and dudas; adding a file) and the main list on the right */
+/* Expediente, Documentos, Fotos y PDF: one column (13 Dec 2026, night,
+   later): the side part (progress, details and dudas; adding a file) on
+   top, the main list under it */
 .exp-grid,
 .docs-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  align-items: start;
   border-bottom: 1px solid var(--rule);
 }
 .exp-side,
@@ -431,15 +439,7 @@
   padding: 0 var(--gutter);
 }
 .exp-steps,
-.docs-list { min-height: 100%; border-left: 1px solid var(--rule); }
-/* the left column stays in view while the steps scroll by */
-.exp-side {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  max-height: 100dvh;
-  overflow-y: auto;
-}
+.docs-list { border-top: 1px solid var(--rule); }
 .exp-side > .setting:first-child,
 .exp-steps > .setting:first-child { border-top: 0; }
 .exp-side > .setting:last-child { padding-bottom: 24px; }
@@ -543,13 +543,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The news form: title and text | Bundesland, date, ticks, button */
-.news-form-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 24px clamp(24px, 3vw, 48px);
-  align-items: start;
-}
+/* The news form: title and text, then Bundesland, date, ticks, button
+   (one column at every width since 13 Dec 2026, night, later) */
+.news-form-grid > * + * { margin-top: 18px; }
 .textarea.news-body { min-height: clamp(180px, 40vh, 420px); }
 
 /* The big link-buttons of /admin and a client's hub: filled black cells
@@ -574,6 +570,9 @@
 .big-link {
   /* the title's size is measured on this cell's width (cqi units) */
   container-type: inline-size;
+  /* The big buttons share the whole width, also on a large monitor (Ivan,
+     13 Dec 2026); inside each, the normal side margin, not the page's */
+  --gutter: var(--gutter-base);
   position: relative;
   display: flex;
   flex: 1 1 auto;
@@ -1120,20 +1119,10 @@ legend.label { margin-bottom: 8px; padding: 0; }
 
 .live:empty { display: none; }
 
-/* ---------- Up to 900px: one column; every client becomes a block ---------- */
+/* ---------- Up to 900px: every client becomes a block ---------- */
 /* (Six columns need about 900px; an iPad held upright gets the blocks too) */
 @media (max-width: 900px) {
   .body { display: block; }
-  .estado-grid,
-  .exp-grid,
-  .docs-grid,
-  .news-form-grid { display: block; }
-  .estado-grid > .setting + .setting { border-left: 0; border-top: 1px solid var(--rule); }
-  .exp-side { position: static; max-height: none; overflow: visible; }
-  .exp-steps,
-  .docs-list { border-left: 0; border-top: 1px solid var(--rule); }
-  .exp-steps > .setting:first-child { border-top: 0; }
-  .news-form-grid > * + * { margin-top: 18px; }
   .textarea.news-body { min-height: 180px; }
 
   .table,
