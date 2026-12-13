@@ -6,14 +6,14 @@
    colour).
 
    The list shows each post as a preview (title, the start of the text
-   and a square file area), which opens the full post. The full
+   and a mosaic of its files), which opens the full post. The full
    post shows the whole text, the photos and the PDFs.
 
    The dark column, the phone's "Menú" bar and the floating chat link
    are shared with Comunidad and Chat: AreaLayout.module.css.
 
    Desktop:  the title cell, then the posts, each in its own frame
-             with room around it: date + tag | title + text (+ tiles).
+             with room around it: date + tag | title + text (+ mosaic).
    Narrow:   (phone, iPad upright) the same frames, the date and tag
              in a strip on top.
 
@@ -121,7 +121,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The tag, and on phones the box with the number of files above it */
+/* The tag, with "Fijada" above it */
 .post-labels {
   max-width: 100%;
   display: flex;
@@ -132,8 +132,7 @@
 
 /* "TODOS LOS ESTADOS" (outlined) or the post's Bundesland (inverted).
    A long name breaks after its hyphen ("MECKLENBURG- / VORPOMMERN"). */
-.post-tag,
-.post-files-note {
+.post-tag {
   max-width: 100%;
   margin: 0;
   padding: 5px 8px;
@@ -149,9 +148,6 @@
   background: var(--accent);
   color: var(--ink);
 }
-/* "3 FOTOS Y 1 PDF": phones only (see the end of this file) */
-.post-files-note { display: none; }
-
 /* "FIJADA" (migration 11): a small dark chip, like the site's other chips,
    on every colour of the cell */
 .post-pinned {
@@ -168,15 +164,13 @@
 
 /* The date cell in the colour of who the post is for (DECISIONS.md,
    21 Nov 2026, late; NewsMeta.tsx): Para ti for the reader's own
-   Bundesland, Para todos for "Todos los estados". The tag and the file
-   box become outlines in the cell's text colour. Hovering the preview
+   Bundesland, Para todos for "Todos los estados". The tag becomes an
+   outline in the cell's text colour. Hovering the preview
    only underlines its title, so the cell never changes colour. */
 .post-meta.is-para-ti { background: var(--para-ti); color: var(--on-para-ti); }
 .post-meta.is-para-todos { background: var(--para-todos); color: var(--on-para-todos); }
 .post-meta.is-para-ti .post-tag,
-.post-meta.is-para-ti .post-files-note,
-.post-meta.is-para-todos .post-tag,
-.post-meta.is-para-todos .post-files-note {
+.post-meta.is-para-todos .post-tag {
   border-color: currentColor;
   background: transparent;
   color: inherit;
@@ -234,29 +228,17 @@
    anywhere opens the post (no link inside a link). The keyboard's focus
    ring is drawn around the whole frame.
 ------------------------------------------------------------------- */
-.is-preview {
-  position: relative;
-  /* the file area: about 88 px on a 375 px phone, up to about 190 px */
-  --tiles-size: clamp(88px, 17cqi, 190px);
-}
+.is-preview { position: relative; }
+/* The title, the text, the mosaic, then "3 comentarios", one under the
+   other at the cell's full width */
 .preview {
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  align-items: start;
+  align-content: start;
   row-gap: 16px;
   padding: clamp(22px, 2.2vw, 30px) clamp(20px, 2.4vw, 36px) clamp(26px, 2.6vw, 38px);
 }
-/* With files: the square file area on the right, from the title's first
-   line; the title and the text on its left */
-.preview.has-files {
-  grid-template-columns: minmax(0, 1fr) var(--tiles-size);
-  column-gap: clamp(16px, 2.4vw, 36px);
-}
-.preview.has-files > .post-title,
-.preview.has-files > .preview-text,
-.preview.has-files > .preview-comments { grid-column: 1; }
 
 /* "3 comentarios" under the text (migration 9): secondary text */
 .preview-comments {
@@ -275,7 +257,7 @@
   position: absolute;
   inset: 0;
   /* Above every other part of the card. Parts that make their own layer
-     (the faded text's mask, the file area) would otherwise sit on top of
+     (the faded text's mask, the mosaic's tiles) would otherwise sit on top of
      it and not open the post. */
   z-index: 1;
   cursor: pointer;
@@ -313,45 +295,43 @@
   mask-image: linear-gradient(to bottom, var(--accent) calc(100% - 1.8 * var(--line)), transparent);
 }
 
-/* The file area: a square that keeps its size whatever the number of
-   files; inside it, the tiles (newsFiles.ts, previewTiles):
-   - one tile filling the square (1 file)
-   - a column of two tiles, as wide as one tile of the grid (2 files)
-   - the 2×2 grid (3 files plus "3", 4 files, or 3 files plus the total)
+/* The mosaic (DECISIONS.md, 13 Dec 2026): under the text, one wide block
+   with every file, on every screen size (newsFiles.ts, previewTiles):
+   - 1 file: one tile filling the block
+   - 2 files: side by side
+   - 3 files: one large on the left, two small stacked on the right
+   - 4 files: the 2×2 grid
+   - 5 or more: the first 4, a dark "+N" on the fourth
+   About 16:9 on wider screens, square in the narrow layout (see the end).
    Tiles are split by 1px ruled lines (the gaps let the --rule background
    through). Decoration only: screen readers hear the summary next to it. */
-.file-area {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  /* its labels are sized on the square's width (cqi) */
-  container-type: inline-size;
-  width: var(--tiles-size);
-  aspect-ratio: 1;
-}
-.tiles {
+.mosaic {
   display: grid;
   gap: 1px;
-  height: 100%;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border: 1px solid var(--rule);
   background: var(--rule);
   background-clip: padding-box;
 }
-.tiles-one {
+.mosaic-one {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
-/* As wide as one tile of the 2×2 grid: (square − 3 lines) / 2, plus its
-   two side lines. (A percentage of the square, not --tiles-size: inside
-   the square, that size's cqi would be measured on the square itself.) */
-.tiles-column {
-  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
-  width: calc((100% + 1px) / 2);
-  /* centred in the square, in line with the middle of the 2×2 grid */
-  margin-inline: auto;
+.mosaic-two {
+  grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
 }
-.tiles-grid {
+/* The large tile takes two thirds of the width and both rows */
+.mosaic-three {
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 2fr) minmax(0, 1fr);
+}
+.mosaic-three > :first-child { grid-row: span 2; }
+.mosaic-four {
   grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
 }
 .tile {
+  /* its marks and words are sized on the tile's width (cqi) */
+  container-type: inline-size;
+  position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -362,8 +342,14 @@
   font-weight: 700;
   line-height: 1;
 }
-/* A photo's small copy, cropped to its tile (only here: the full post
-   shows photos whole) */
+/* A picture, cropped to fill its tile (only here: the full post shows
+   photos whole). <picture> (a photo's small copy on phones) is a frame
+   of the same size around it. */
+.tile-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .tile-img {
   display: block;
   width: 100%;
@@ -373,22 +359,20 @@
 /* A PDF's first page is cropped from the top, so its heading shows */
 .tile-img.is-page { object-position: top; }
 /* On a PDF's or a video's picture (migration 12): a small "PDF" chip, or a
-   play mark (a triangle drawn with borders), in the tile's corner, sized on
-   the square (cqi) */
-.tile-marked { position: relative; }
+   play mark (a triangle drawn with borders), in the tile's corner */
 .tile-mark {
   position: absolute;
-  right: clamp(3px, 3cqi, 6px);
-  bottom: clamp(3px, 3cqi, 6px);
+  right: clamp(4px, 2.5cqi, 10px);
+  bottom: clamp(4px, 2.5cqi, 10px);
   padding: .3em .45em;
   background: var(--paper);
   color: var(--ink);
-  font-size: clamp(8px, 5.5cqi, 11px);
+  font-size: clamp(9px, 3.5cqi, 12px);
   letter-spacing: .12em;
 }
 .tile-mark.is-play {
-  width: clamp(16px, 11cqi, 26px);
-  height: clamp(16px, 11cqi, 26px);
+  width: clamp(18px, 8cqi, 44px);
+  height: clamp(18px, 8cqi, 44px);
   padding: 0;
 }
 .tile-mark.is-play::before {
@@ -400,26 +384,33 @@
   border-left: .5em solid var(--ink);
   border-top: .3em solid transparent;
   border-bottom: .3em solid transparent;
-  font-size: clamp(10px, 7cqi, 16px);
+  font-size: clamp(11px, 5cqi, 26px);
 }
-/* "FOTO" (a photo without a small copy) and "PDF" */
+/* "FOTO", "PDF" and "VÍDEO": a file without a preview */
 .tile-word,
 .tile-pdf,
 .tile-video {
-  font-size: clamp(9px, 7cqi, 13px);
+  font-size: clamp(10px, 5cqi, 15px);
   letter-spacing: .12em;
   text-transform: uppercase;
 }
-/* "PDF", "Vídeo" and the number: inverted (dark) tiles */
+/* "PDF" and "Vídeo": inverted (dark) tiles */
 .tile-pdf,
-.tile-video,
-.tile-count {
+.tile-video {
   background: var(--accent);
   color: var(--ink);
 }
-/* The number: "3" with 3 files, the total with more than 4 */
-.tile-count {
-  font-size: clamp(15px, 18cqi, 40px);
+/* "+N" on the fourth tile: the files not shown, on a dark veil over the
+   tile (dark enough for the light number over any picture) */
+.tile-more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  color: var(--ink);
+  font-size: clamp(18px, 14cqi, 48px);
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -708,24 +699,14 @@
     row-gap: 12px;
     padding: 18px 16px 22px;
   }
-  .preview.has-files { column-gap: 14px; }
   .post-title { font-size: 25px; }
-  .preview.has-files > .post-title { font-size: 22px; }
+  /* the mosaic is square here */
+  .mosaic { aspect-ratio: 1; }
   .post-text { font-size: 16px; line-height: 1.55; }
   .preview-text { font-size: 16px; --line: 1.55em; }
   .post-files { gap: 12px; }
   .pdf-name { font-size: 15px; padding: 10px 12px; }
   .pdf-open { padding: 0 12px; }
-}
-
-/* Phone: no file area in the previews (DECISIONS.md, 18 Nov 2026,
-   evening). The title and the text take the whole width, and a box
-   above the tag says how many files the post has. */
-@media (max-width: 700px) {
-  .file-area { display: none; }
-  .preview.has-files { grid-template-columns: minmax(0, 1fr); }
-  .preview.has-files > .post-title { font-size: 25px; }
-  .post-files-note { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {

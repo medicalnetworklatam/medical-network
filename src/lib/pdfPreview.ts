@@ -21,16 +21,16 @@
 
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { drawPreview, pdfScale } from './filePreview.ts'
+import { drawPreview, pdfScale, PREVIEW_SIDE } from './filePreview.ts'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
 /** Where the fallback decoders are, on our own site (must end with "/") */
 const FALLBACK_URL = new URL('/pdfjs/', window.location.href).href
 
-/** The first page of the PDF in `data`, as a JPEG preview (at most 480 px
-    on the longest side), or null */
-export async function renderFirstPage(data: ArrayBuffer): Promise<Blob | null> {
+/** The first page of the PDF in `data`, as a JPEG preview (at most `side`
+    px on the longest side: 480, or 2000 for news), or null */
+export async function renderFirstPage(data: ArrayBuffer, side: number = PREVIEW_SIDE): Promise<Blob | null> {
   const task = getDocument({
     data: new Uint8Array(data),
     useWasm: false,
@@ -44,12 +44,12 @@ export async function renderFirstPage(data: ArrayBuffer): Promise<Blob | null> {
     const pdf = await task.promise
     const page = await pdf.getPage(1)
     const base = page.getViewport({ scale: 1 })
-    const viewport = page.getViewport({ scale: pdfScale(base.width, base.height) })
+    const viewport = page.getViewport({ scale: pdfScale(base.width, base.height, side) })
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(viewport.width))
     canvas.height = Math.max(1, Math.round(viewport.height))
     await page.render({ canvas, viewport, background: 'white' }).promise
-    return await drawPreview(canvas, canvas.width, canvas.height)
+    return await drawPreview(canvas, canvas.width, canvas.height, side)
   } catch {
     return null  // broken, password-protected, or a page pdf.js can't draw
   } finally {

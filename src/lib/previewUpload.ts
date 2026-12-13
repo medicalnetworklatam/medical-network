@@ -10,7 +10,7 @@
    pictures themselves are made by src/lib/filePreview.ts. Browser only. */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchFile, makePreview } from './filePreview.ts'
+import { fetchFile, makePreview, NEWS_PREVIEW_SIDE } from './filePreview.ts'
 import { bucketOf, thumbPath, ATTACHMENT_COLUMNS, BUCKET, LINK_SECONDS, type Attachment, type FileKind } from './newsFiles.ts'
 import {
   documentPreviewPath, BUCKET as DOCUMENTS_BUCKET, DOCUMENT_COLUMNS, type ClientDocument,
@@ -39,11 +39,13 @@ export async function removeQuietly(db: SupabaseClient, bucket: string, paths: s
 }
 
 /** For a new PDF or video of a post: makes its preview from the chosen
-    file and uploads it to news-files. Its path, or null when no preview
-    could be made or uploaded (the file is uploaded anyway). */
+    file and uploads it to news-files (at most 2000 px, NEWS_PREVIEW_SIDE,
+    so the Novedades mosaic's large tiles stay sharp). Its path, or null
+    when no preview could be made or uploaded (the file is uploaded
+    anyway). */
 export async function uploadNewsPreview(db: SupabaseClient, postId: string, kind: FileKind, file: Blob): Promise<string | null> {
   if (kind !== 'pdf' && kind !== 'video') return null
-  const picture = await makePreview(kind, file)
+  const picture = await makePreview(kind, file, NEWS_PREVIEW_SIDE)
   if (!picture) return null
   const path = thumbPath(postId)
   return (await uploadPicture(db, BUCKET, path, picture)) ? path : null
@@ -78,7 +80,7 @@ async function download(db: SupabaseClient, bucket: string, path: string): Promi
 export async function createNewsPreview(db: SupabaseClient, file: Attachment): Promise<Attachment | null> {
   const original = await download(db, bucketOf(file.kind), file.path)
   if (!original) return null
-  const picture = await makePreview(file.kind, original)
+  const picture = await makePreview(file.kind, original, NEWS_PREVIEW_SIDE)
   if (!picture) return null
   const path = thumbPath(file.post_id)
   if (!(await uploadPicture(db, BUCKET, path, picture))) return null

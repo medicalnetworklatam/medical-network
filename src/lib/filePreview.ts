@@ -1,8 +1,9 @@
 /* Real previews of files (DECISIONS.md, 13 Dec 2026, late night: "Real
    previews of files"; migration 12).
 
-   A preview is a small picture (the longest side at most 480 px, JPEG,
-   quality 0.8, white under see-through parts), made in the ADMIN's browser
+   A preview is a picture (JPEG, quality 0.8, white under see-through
+   parts; the longest side at most 480 px, or 2000 px for a news PDF's or
+   video's preview since the mosaic, 13 Dec 2026), made in the ADMIN's browser
    when a file is uploaded, and saved next to the file, readable exactly
    when the file is:
      - a photo: its small copy (as since migration 6, made by prepareFile in
@@ -27,11 +28,17 @@
    The pure functions here are tested by tests/filePreview.test.ts, which
    Node runs directly; the others need a browser. */
 
-import { fitSize, THUMB_QUALITY, THUMB_SIDE, type FileKind } from './newsFiles.ts'
+import { fitSize, MAX_SIDE, THUMB_QUALITY, THUMB_SIDE, type FileKind } from './newsFiles.ts'
 
 /** The longest side of a preview, in pixels (the photos' small copies'
     size, migration 6) */
 export const PREVIEW_SIDE = THUMB_SIDE
+/** The longest side of a news PDF's or video's preview (since the mosaic,
+    DECISIONS.md, 13 Dec 2026): as big as a photo (MAX_SIDE), because it is
+    the only picture of the file and fills the mosaic's large tiles, which
+    are up to about 750 px wide (1,500 px on a sharp screen). Mis
+    documentos keeps PREVIEW_SIDE. */
+export const NEWS_PREVIEW_SIDE = MAX_SIDE
 /** JPEG quality, 0 to 1 */
 export const PREVIEW_QUALITY = THUMB_QUALITY
 /** A preview that takes longer than this is given up (milliseconds) */
@@ -50,7 +57,7 @@ export function frameTime(duration: number): number {
 }
 
 /** How much to scale a PDF page (its size in PDF points) so its longest
-    side is PREVIEW_SIDE pixels. A small page is made bigger too, so every
+    side is `max` pixels (PREVIEW_SIDE unless given). A small page is made bigger too, so every
     preview has the same size. 1 for a page with no size. */
 export function pdfScale(width: number, height: number, max: number = PREVIEW_SIDE): number {
   const longest = Math.max(width, height)
@@ -76,11 +83,14 @@ async function withTimeout<T>(work: Promise<T | null>, ms: number = PREVIEW_TIME
   }
 }
 
-/** Draws `source` (width × height) as a JPEG preview: at most 480 px on
-    the longest side, on white. null when the browser can't. */
-export async function drawPreview(source: CanvasImageSource, width: number, height: number): Promise<Blob | null> {
+/** Draws `source` (width × height) as a JPEG preview: at most `side` px
+    (480 unless given) on the longest side, on white. null when the browser
+    can't. */
+export async function drawPreview(
+  source: CanvasImageSource, width: number, height: number, side: number = PREVIEW_SIDE,
+): Promise<Blob | null> {
   if (!(width > 0 && height > 0)) return null
-  const size = fitSize(width, height, PREVIEW_SIDE)
+  const size = fitSize(width, height, side)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -94,19 +104,21 @@ export async function drawPreview(source: CanvasImageSource, width: number, heig
   return blob && blob.type === 'image/jpeg' ? blob : null
 }
 
-/** A PDF's first page (pdf.js, loaded only now). null when it can't be made. */
-export async function pdfPreview(file: Blob): Promise<Blob | null> {
+/** A PDF's first page (pdf.js, loaded only now), at most `side` px. null
+    when it can't be made. */
+export async function pdfPreview(file: Blob, side: number = PREVIEW_SIDE): Promise<Blob | null> {
   return withTimeout((async () => {
     const { renderFirstPage } = await import('./pdfPreview.ts')
-    return renderFirstPage(await file.arrayBuffer())
+    return renderFirstPage(await file.arrayBuffer(), side)
   })())
 }
 
 /** A video's frame about 1 second in (frameTime). The file is played,
     muted and hidden, from a "blob:" address that only this page can use,
     and that address is released again at the end. null when the browser
-    can't decode the video (it then has no picture: width 0). */
-export async function videoPreview(file: Blob): Promise<Blob | null> {
+    can't decode the video (it then has no picture: width 0). At most
+    `side` px. */
+export async function videoPreview(file: Blob, side: number = PREVIEW_SIDE): Promise<Blob | null> {
   const url = URL.createObjectURL(file)
   const video = document.createElement('video')
   try {
@@ -122,7 +134,7 @@ export async function videoPreview(file: Blob): Promise<Blob | null> {
       // After the jump to the frame (also to 0, where the browser still
       // reports "seeked")
       video.onseeked = () => {
-        void drawPreview(video, video.videoWidth, video.videoHeight).then(resolve, () => resolve(null))
+        void drawPreview(video, video.videoWidth, video.videoHeight, side).then(resolve, () => resolve(null))
       }
       video.src = url
       video.load()
@@ -148,9 +160,12 @@ export async function photoPreview(file: Blob): Promise<Blob | null> {
   })())
 }
 
-/** The preview of a file of this kind, or null */
-export function makePreview(kind: FileKind, file: Blob): Promise<Blob | null> {
-  return kind === 'pdf' ? pdfPreview(file) : kind === 'video' ? videoPreview(file) : photoPreview(file)
+/** The preview of a file of this kind, or null. `side` is the longest side
+    of a PDF's or a video's preview (480 unless given; NEWS_PREVIEW_SIDE for
+    news). A photo's is always its 480 px small copy: the mosaic shows the
+    photo itself where that would be too small. */
+export function makePreview(kind: FileKind, file: Blob, side: number = PREVIEW_SIDE): Promise<Blob | null> {
+  return kind === 'pdf' ? pdfPreview(file, side) : kind === 'video' ? videoPreview(file, side) : photoPreview(file)
 }
 
 /** Downloads a file into the browser through its signed link (for "Crear
