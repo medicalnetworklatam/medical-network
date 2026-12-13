@@ -25,7 +25,7 @@ Ivan's requests (13 Dec 2026). The details marked "proposed by Claude" are to co
   - "Eliminar novedad" on a post's admin page only (not in the list), next to "Ocultar", in Alerta. It asks inside the page: "¿Eliminar «<título>»? Se borran también sus <n> archivos y sus <n> comentarios. No se puede deshacer." with "Sí, eliminar" (Alerta) and "Cancelar".
   - The post row is deleted first; the database then removes its file rows, comments and the comments' notifications by itself. Then its stored files (photos, PDFs, videos and their previews) are removed. If removing a file fails, the post is still gone and the file stays in storage, invisible to clients (the known limit of 18 Nov 2026); the page says so quietly.
   - Afterwards the admin lands on `/admin/novedades`.
-  - Can't be undone: the Free plan has no backups.
+  - Can't be undone: the Free plan has no backups. Built in PR #57.
 
 ## Changes on 13 Dec 2026 (evening): Claude Code builds without waiting for a plan OK
 Ivan's decision (13 Dec 2026), to stop relaying plans between Claude Code and the Claude chat. Applies from PR #54 on.
