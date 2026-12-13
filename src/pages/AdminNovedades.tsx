@@ -13,10 +13,12 @@ type ListResult =
   | { attempt: number; ok: true }
   | { attempt: number; ok: false; error: string }
 
-/** /admin/novedades: "Nueva novedad", then every news post (drafts,
+/** /admin/novedades: "Nueva novedad", then every news post (hidden,
     scheduled and published), newest first, as a table like the client
-    overview. A post's title opens its screen (/admin/novedades/<id>).
-    Posts are never deleted; unpublish instead. */
+    overview. A post left hidden by the new-post screen (a file failed)
+    shows as "Oculta", so an admin can open it and finish it. Pinned posts
+    say "Fijada". A post's title opens its screen (/admin/novedades/<id>).
+    Posts are never deleted; hide them instead. */
 export default function AdminNovedades() {
   usePageTitle('Novedades · Administración · Medical Network')
 
@@ -104,6 +106,7 @@ export default function AdminNovedades() {
                     </td>
                     <td role="cell" data-label="Situación" className={styles.nowrapCell}>
                       <span className={styles.status + ' ' + STATUS_CLASS[status]}>{NEWS_STATUS_LABEL[status]}</span>
+                      {post.pinned && <>{' '}<span className={styles.status}>Fijada</span></>}
                     </td>
                     <td role="cell" data-label="Fecha" className={styles.nowrapCell}>
                       <time dateTime={post.published_at}>{formatBerlinDateTime(post.published_at)}</time>

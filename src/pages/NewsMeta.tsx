@@ -21,15 +21,19 @@ function dateParts(iso: string): { day: string; month: string; year: string; tex
     preview has no file area. Screen readers hear the preview's own
     summary instead, so the box is hidden from them.
 
+    pinned (migration 11): a small dark "Fijada" chip above the tag. A
+    pinned post comes first in the list (src/lib/newsOrder.ts).
+
     Colour (DECISIONS.md, 21 Nov 2026, late): the whole cell is Para ti
     for a post for the reader's own Bundesland (readerState), Para todos
     for "Todos los estados", and stays uncoloured for another state's post
     (only admins can open those). The tag says the same in words. */
-export default function NewsMeta({ publishedAt, state, readerState, filesNote = '' }: {
+export default function NewsMeta({ publishedAt, state, readerState, filesNote = '', pinned = false }: {
   publishedAt: string
   state: string | null
   readerState: string | null
   filesNote?: string
+  pinned?: boolean
 }) {
   const date = dateParts(publishedAt)
   const stateName = state ? MAP_SHAPES.find((s) => s.id === state)?.name ?? '' : ''
@@ -43,6 +47,7 @@ export default function NewsMeta({ publishedAt, state, readerState, filesNote = 
         <span className="sr-only">{date.text}</span>
       </time>
       <div className={styles.postLabels}>
+        {pinned && <p className={styles.postPinned}>Fijada</p>}
         {filesNote && <p className={styles.postFilesNote} aria-hidden="true">{filesNote}</p>}
         {stateName
           ? <p className={styles.postTag} lang="de">{stateName}</p>

@@ -1,0 +1,330 @@
+/* ------------------------------------------------------------------
+   The new-post screen (/admin/novedades/nueva, AdminNewsComposer.tsx):
+   a writing box like a social-media composer (DECISIONS.md, 13 Dec
+   2026, late night), in the admin screens' look: one framed box with
+   square corners and thin lines, "Para" on top, a big title and a
+   large text box, the files as a row of square tiles, then "Fijar",
+   "Programar" and the "Publicar" block.
+
+   Desktop and iPad landscape: the box is centred, at most 56rem wide.
+   Phone (up to 700px): the box takes the whole width without its
+   frame; two tiles a row; "Publicar" takes the whole width.
+
+   Colours only from src/styles/redesign.css. Nothing here targets
+   html, body, * or :root (the site loads every page's CSS at once).
+------------------------------------------------------------------- */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  width: min(56rem, 100% - 2 * var(--gutter));
+  margin: clamp(20px, 3vw, 40px) auto clamp(32px, 4vw, 56px);
+  border: 1px solid var(--accent);
+}
+
+/* "PARA" over the list, and "Solo paquete completo", on one line */
+.audience {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 28px;
+  padding: 18px clamp(16px, 2.4vw, 28px);
+  border-bottom: 1px solid var(--rule);
+}
+.audience-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+.audience-select { width: 100%; }
+.audience-check { flex: 1 1 16rem; }
+
+.small-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+/* The title and the text: no boxes, like a post being written */
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px clamp(16px, 2.4vw, 28px) 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.title-input,
+.body-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-grotesk);
+}
+.title-input {
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font);
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.body-input {
+  min-height: clamp(200px, 32vh, 380px);
+  padding: 8px 0;
+  font-size: 17px;  /* 16px or more: iPhones don't zoom in when typing */
+  line-height: 1.55;
+  resize: vertical;
+}
+/* Placeholders keep at least 4.5:1, like every secondary text */
+.title-input::placeholder,
+.body-input::placeholder,
+.desc-input::placeholder {
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  opacity: 1;
+}
+.title-input:focus-visible,
+.body-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.title-input[aria-invalid="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
+.title-input:disabled,
+.body-input:disabled { opacity: .7; }
+
+/* ---------- The files: a row of tiles ---------- */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px clamp(16px, 2.4vw, 28px);
+  border-bottom: 1px solid var(--rule);
+}
+/* The tiles wrap onto more rows instead of scrolling sideways, so no
+   photo is ever cut off by the edge of the screen */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile,
+.add-tile {
+  flex: 0 0 196px;
+  min-width: 0;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The square: the photo's preview, or its kind on a dark square */
+.thumb {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid var(--accent);
+  overflow: hidden;
+}
+.thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.thumb.is-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--ink);
+}
+.thumb-word {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+/* "SUBIENDO…" / "SUBIDO" in the square's corner */
+.badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 3px 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.tile-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* always two lines high, so the buttons of every tile line up */
+  min-height: calc(2 * 1.35em);
+}
+.desc-field { display: flex; }
+.desc-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-grotesk);
+  font-size: 16px;
+}
+.desc-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desc-input:disabled { opacity: .6; }
+/* Why a file failed: an inverted cell, like every error (never red) */
+.tile-error {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.tile.is-failed .thumb { border-width: 3px; }
+.tile-btns {
+  display: flex;
+  gap: 6px;
+}
+.tile-btn {
+  flex: 0 0 44px;
+  padding: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.tile-remove {
+  flex: 1 1 auto;
+  padding: 0 8px;
+}
+
+/* "+ Añadir fotos, PDF o vídeos": a dashed square, the picker's label */
+.add-tile { position: relative; }
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.add-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: 1;
+  padding: 16px;
+  border: 1px dashed var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.add-plus {
+  font-family: var(--font);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1;
+}
+.file-input:hover:not(:disabled) + .add-label { background: var(--accent); color: var(--ink); }
+.file-input:focus-visible + .add-label { outline: 2px solid var(--accent); outline-offset: 3px; }
+.file-input:disabled + .add-label { opacity: .5; cursor: default; }
+
+.file-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 72ch;
+}
+
+/* ---------- Fijar, Programar, Publicar ---------- */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 28px;
+  padding: 18px clamp(16px, 2.4vw, 28px);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px 32px;
+  flex: 1 1 28rem;
+  min-width: 0;
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.when { width: min(22rem, 100%); }
+.publish {
+  flex: 0 0 auto;
+  min-width: 12rem;
+  min-height: 56px;
+  font-size: 15px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 clamp(16px, 2.4vw, 28px);
+}
+.messages:has(p) { padding-bottom: 18px; }
+
+/* ---------- Phone ---------- */
+@media (max-width: 700px) {
+  .composer {
+    width: 100%;
+    margin: 0;
+    border: 0;
+  }
+  .audience,
+  .words,
+  .files,
+  .footer,
+  .messages { padding-inline: var(--gutter); }
+  .audience-field { flex-basis: 100%; }
+  /* two tiles a row */
+  .tile,
+  .add-tile { flex-basis: calc((100% - 12px) / 2); }
+  .tile-btns { gap: 4px; }
+  .tile-remove { padding: 0 4px; letter-spacing: .06em; }
+  .publish { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-label { transition: none; }
+}

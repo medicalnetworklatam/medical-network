@@ -17,14 +17,7 @@ interface Draft {
   state: string
   date: string
   time: string
-  published: boolean
   paidOnly: boolean
-}
-
-/** A new post: for all states, dated "now" in German time, published and
-    paid-only ticked */
-function newDraft(): Draft {
-  return { title: '', body: '', state: '', ...utcToBerlin(Date.now()), published: true, paidOnly: true }
 }
 
 function draftOf(post: NewsPost): Draft {
@@ -33,18 +26,17 @@ function draftOf(post: NewsPost): Draft {
     body: post.body,
     state: post.state ?? '',
     ...utcToBerlin(post.published_at),
-    published: post.published,
     paidOnly: post.paid_only,
   }
 }
 
-/** The columns a save may send (the database sets the id) */
+/** The columns a save may send. "published" and "pinned" are changed on
+    the post's page instead ("Ocultar" / "Volver a publicar", "Fijar"). */
 interface NewsChange {
   title?: string
   body?: string
   state?: string | null
   published_at?: string
-  published?: boolean
   paid_only?: boolean
 }
 
@@ -56,17 +48,17 @@ function saveErrorMessage(error: unknown): string {
   return dataErrorMessage(error)
 }
 
-/** The news form: a new post (`editing` null) or one post's text and
-    publication. Schedules with a date in the future; unticking "Publicada"
-    unpublishes. Posts are never deleted here.
-    - A new post: once saved, `onSaved(post, true)` (the page then opens its
-      "Fotos y PDF", which need its id).
-    - An edit: sends only what changed, then shows "Guardada" and keeps the
-      form on the saved post; `onSaved(post, false)`.
+/** The form of an existing post's text and date ("Texto y publicación").
+    A new post is written on the new-post screen (AdminNewsComposer.tsx)
+    since 13 Dec 2026. A date in the future schedules the post. Whether
+    clients see it ("Ocultar" / "Volver a publicar") and "Fijar" are on the
+    post's page (AdminNovedad.tsx). Posts are never deleted here.
+    Sends only what changed, then shows "Guardada" and keeps the form on
+    the saved post; `onSaved(post)`.
     On wide screens: title and text on the left, the rest on the right. */
 export default function AdminNewsForm({ editing, onSaved }: {
-  editing: NewsPost | null
-  onSaved: (post: NewsPost, created: boolean) => void
+  editing: NewsPost
+  onSaved: (post: NewsPost) => void
 }) {
   /* The time used for "Programada" / "Publicada": kept fresh, so a
      scheduled post turns into "Publicada" by itself when its moment comes */
@@ -76,7 +68,7 @@ export default function AdminNewsForm({ editing, onSaved }: {
     return () => clearInterval(timer)
   }, [])
 
-  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing) : newDraft()))
+  const [draft, setDraft] = useState<Draft>(() => draftOf(editing))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [invalid, setInvalid] = useState<'title' | 'date' | null>(null)
@@ -99,10 +91,10 @@ export default function AdminNewsForm({ editing, onSaved }: {
 
   /* The typed German date and time as the moment to store */
   const moment = berlinToUtc(draft.date, draft.time)
-  /* What the post will be once saved */
+  /* What the post will be once saved (whether it is shown doesn't change here) */
   const draftStatus: NewsStatus | null = moment.ok
-    ? newsStatus({ published: draft.published, published_at: moment.iso }, now)
-    : draft.published ? null : 'draft'
+    ? newsStatus({ published: editing.published, published_at: moment.iso }, now)
+    : editing.published ? null : 'draft'
 
   function fail(message: string, field: 'title' | 'date') {
     setError(message)
@@ -131,36 +123,29 @@ export default function AdminNewsForm({ editing, onSaved }: {
       body,
       state: draft.state || null,
       published_at: moment.iso,
-      published: draft.published,
       paid_only: draft.paidOnly,
     }
-    // Editing: send only what changed. The date only when its fields were
-    // changed, so a post's exact seconds aren't lost by editing its text.
-    let fields: NewsChange = all
-    if (editing) {
-      const before = draftOf(editing)
-      fields = {}
-      if (all.title !== editing.title) fields.title = all.title
-      if (all.body !== editing.body) fields.body = all.body
-      if (all.state !== editing.state) fields.state = all.state
-      if (draft.date !== before.date || draft.time !== before.time) fields.published_at = all.published_at
-      if (all.published !== editing.published) fields.published = all.published
-      if (all.paid_only !== editing.paid_only) fields.paid_only = all.paid_only
-      if (Object.keys(fields).length === 0) {
-        setError('No hay cambios que guardar.')
-        return
-      }
+    // Send only what changed. The date only when its fields were changed,
+    // so a post's exact seconds aren't lost by editing its text.
+    const before = draftOf(editing)
+    const fields: NewsChange = {}
+    if (all.title !== editing.title) fields.title = all.title
+    if (all.body !== editing.body) fields.body = all.body
+    if (all.state !== editing.state) fields.state = all.state
+    if (draft.date !== before.date || draft.time !== before.time) fields.published_at = all.published_at
+    if (all.paid_only !== editing.paid_only) fields.paid_only = all.paid_only
+    if (Object.keys(fields).length === 0) {
+      setError('No hay cambios que guardar.')
+      return
     }
 
     setSaving(true)
     setError('')
     setInvalid(null)
     try {
-      // Either way, ask for the saved row back and show that
-      const request = editing
-        ? supabase.from('news_posts').update(fields).eq('id', editing.id).select(NEWS_COLUMNS).maybeSingle<NewsPost>()
-        : supabase.from('news_posts').insert(fields).select(NEWS_COLUMNS).maybeSingle<NewsPost>()
-      const { data, error } = await request
+      // Ask for the saved row back and show that
+      const { data, error } = await supabase.from('news_posts').update(fields).eq('id', editing.id)
+        .select(NEWS_COLUMNS).maybeSingle<NewsPost>()
       if (!mounted.current) return
       if (error || !data) {
         // What is on screen stays: the form keeps the text
@@ -170,12 +155,10 @@ export default function AdminNewsForm({ editing, onSaved }: {
         return
       }
       setNow(Date.now())
-      if (editing) {
-        // Stay on the post, now exactly as saved
-        setDraft(draftOf(data))
-        setSaved(data)
-      }
-      onSaved(data, !editing)
+      // Stay on the post, now exactly as saved
+      setDraft(draftOf(data))
+      setSaved(data)
+      onSaved(data)
     } catch (err) {
       if (mounted.current) setError(saveErrorMessage(err))
     } finally {
@@ -183,18 +166,12 @@ export default function AdminNewsForm({ editing, onSaved }: {
     }
   }
 
-  const submitLabel = saving ? 'Guardando…'
-    : editing ? 'Guardar cambios'
-    : draftStatus === 'draft' ? 'Guardar borrador'
-    : draftStatus === 'scheduled' ? 'Programar'
-    : 'Publicar'
+  const submitLabel = saving ? 'Guardando…' : 'Guardar cambios'
 
   return (
     <section className={styles.card} aria-labelledby="news-form-heading">
       {/* The page title already says it: for screen readers only */}
-      <h2 className="sr-only" id="news-form-heading">
-        {editing ? 'Editar novedad' : 'Nueva novedad'}
-      </h2>
+      <h2 className="sr-only" id="news-form-heading">Editar novedad</h2>
       <form className={styles.newsFormGrid} onSubmit={onSubmit} noValidate>
         <div className={styles.form}>
           <div className={styles.field}>
@@ -253,20 +230,10 @@ export default function AdminNewsForm({ editing, onSaved }: {
             </div>
             <p className={styles.hint} id="news-date-hint">
               Hora de Alemania. Con una fecha futura, la novedad queda programada y los clientes
-              la ven cuando llegue ese momento.
+              la ven cuando llegue ese momento. Para ocultarla o volver a publicarla, vuelve a la
+              página de la novedad.
             </p>
           </fieldset>
-
-          <label className={styles.check}>
-            <input
-              type="checkbox" checked={draft.published}
-              onChange={(e) => change({ published: e.target.checked })}
-            />
-            <span>
-              Publicada
-              <span className={styles.checkHint}>Sin marcar, se guarda como borrador y los clientes no la ven.</span>
-            </span>
-          </label>
 
           <label className={styles.check}>
             <input
@@ -274,7 +241,7 @@ export default function AdminNewsForm({ editing, onSaved }: {
               onChange={(e) => change({ paidOnly: e.target.checked })}
             />
             <span>
-              Solo para clientes de pago
+              Solo paquete completo
               <span className={styles.checkHint}>Sin marcar, también la ven las cuentas gratis.</span>
             </span>
           </label>

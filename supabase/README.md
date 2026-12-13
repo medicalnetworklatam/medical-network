@@ -16,7 +16,8 @@ and Claude Code never connects to Supabase.
 | `migrations/20261121200000_client_documents.sql` | **Migration 8.** "Mis documentos": the table `client_documents` and the private storage bucket `client-files` (PDF only, 10 MB), with their rules. Run it **once**, after migration 7. |
 | `migrations/20261130120000_news_videos_comments.sql` | **Migration 9.** Videos in Novedades posts (kind `video` in `news_attachments` and the private storage bucket `news-videos`, MP4 and MOV, 50 MB) and comments under Novedades posts (the table `news_comments`), with their rules. Comments count towards the posting speed limit. Run it **once**, after migration 8. |
 | `migrations/20261130130000_expediente_seen_cv_submissions.sql` | **Migration 10.** The blue dot on "Mi expediente" (the table `expediente_seen` and the function `expediente_news()`, which takes no arguments) and the CV text a client sends to the MNL team (the table `cv_submissions`, with the form's data), with their rules. Run it **once**, after migration 9. |
-| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 13). Never edit these by hand. |
+| `migrations/20261213120000_news_pinned.sql` | **Migration 11.** A pinned post in Novedades: the column `news_posts.pinned` (false by default), which only admins can set. It changes only the order of Novedades, never who sees a post. Run it **once**, after migration 10. |
+| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 14). Never edit these by hand. |
 | `tests/rls_check.sql` | **The RLS test.** Proves that clients can't see or change each other's data and that admins can do their job. Run it as often as you like. |
 | `templates/` | **Login emails and settings.** The Spanish invite and reset-password emails, plus the guide (`templates/README.md`) to the URL, password and email settings that logins need. |
 
@@ -82,7 +83,7 @@ run it again.
 "Unrestricted". `profiles` has the columns `first_name` and `last_names`
 and no `full_name`.
 
-Then **run the RLS test again** (section 12). It should still end with
+Then **run the RLS test again** (section 13). It should still end with
 `ALL RLS TESTS PASSED`.
 
 ## 3. Apply migration 3 (once)
@@ -94,7 +95,7 @@ Migration 3 makes these changes:
   can read. Admins still read every item.
 - **`is_admin`:** it can no longer be changed through the website, by
   anyone, admins included. It changes only here in the SQL Editor, by user ID
-  (see section 11). Admins keep changing plan, state and route from the admin
+  (see section 12). Admins keep changing plan, state and route from the admin
   screens.
 - A new private helper, `my_route()`, gives the checklist rule the user's own
   route (like `my_state()` does for news).
@@ -112,7 +113,7 @@ Steps:
 unit). Send me the message. If it says something **"already exists"**,
 migration 3 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Before real clients use the checklist:** every paid client needs both a
@@ -192,7 +193,7 @@ The one result row must say `rls_was_on` = **true**, `left_behind` =
 **false** and `website_cannot_run_it` = **true**. If any of the three is
 different, send me the row.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 ## 5. Apply migration 5 (once)
@@ -227,7 +228,7 @@ Steps:
 unit, the storage part included). Send me the message. If it says something
 **"already exists"**, migration 5 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the bucket and the rules** with these three queries (each in a new
@@ -301,7 +302,7 @@ unit). Send me the message. If it says **"column "thumb_path" of relation
 "news_attachments" already exists"**, migration 6 was already applied.
 Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -411,7 +412,7 @@ unit). Send me the message. If it says **"relation "checklist_templates"
 already exists"** or **"duplicate key value … routes_pkey"**, migration 7
 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -520,7 +521,7 @@ Steps:
 unit). Send me the message. If it says **"relation "client_documents"
 already exists"**, migration 8 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -645,7 +646,7 @@ Steps:
 unit). Send me the message. If it says **"relation "news_comments" already
 exists"**, migration 9 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -770,7 +771,7 @@ Steps:
 unit). Send me the message. If it says **"relation "expediente_seen"
 already exists"**, migration 10 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 12), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -841,7 +842,75 @@ Expected: one row, `security_definer` = `false`, `arguments` = `0`,
 `settings` = `{"search_path=\"\""}`, `logged_in_may_run` = `true`,
 `logged_out_may_run` = `false`.
 
-## 11. Make yourself and your cousin admins
+## 11. Apply migration 11 (once)
+
+Migration 11 makes this change (decision of 13 Dec 2026, late night, "A
+pinned post", see DECISIONS.md):
+- **New column `news_posts.pinned`** (true or false, **false by default**):
+  a pinned post comes first in Novedades and in "Ver como cliente", the
+  newest pinned one at the top. Several posts may be pinned. Every post
+  that exists today stays unpinned.
+  - **Who:** the website may send `pinned` when it adds or changes a news
+    post, like the news form's other columns. The existing rules still let
+    **only admins** add or change news posts, so clients can't pin or
+    unpin anything. Logged-out visitors get nothing.
+  - **What it doesn't change:** who sees a post. The reading rule of
+    migration 2 still decides it (published, date has come, the client's
+    state or all states, paid-only for paid members). A pinned post of
+    another state, a hidden one or a scheduled one stays invisible to
+    clients.
+
+The site that is live before this migration keeps working with it, but the
+**new** site asks for `pinned` on Novedades and on every admin news page, so
+apply the migration **before** merging the website change.
+
+Steps:
+1. SQL Editor → **New query**.
+2. Open `supabase/migrations/20261213120000_news_pinned.sql` and copy
+   **all** of it ("Copy raw file" on GitHub).
+3. Paste it and click **Run**.
+4. You should see **"Success. No rows returned"**.
+
+**If you get an error:** nothing was changed (the whole file runs as one
+unit). Send me the message. If it says **"column "pinned" of relation
+"news_posts" already exists"**, migration 11 was already applied. Don't run
+it again.
+
+Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+from the repository. It should end with `ALL RLS TESTS PASSED`.
+
+**Check the change** with these two queries (each in a new query, or both
+one after the other):
+
+```sql
+-- 1. The new column: true or false, never empty, false by default; and no
+--    post is pinned yet
+select c.data_type, c.is_nullable, c.column_default,
+       (select count(*) from public.news_posts where pinned) as pinned_posts
+  from information_schema.columns c
+ where c.table_schema = 'public' and c.table_name = 'news_posts' and c.column_name = 'pinned';
+```
+
+Expected: one row, `boolean` | `NO` | `false` | `0`.
+
+```sql
+-- 2. What the website may send on news_posts; logged-out visitors nothing
+select (select string_agg(column_name, ', ' order by column_name)
+          from information_schema.column_privileges
+         where grantee = 'authenticated' and table_schema = 'public'
+           and table_name = 'news_posts' and privilege_type = 'INSERT') as can_add,
+       (select string_agg(column_name, ', ' order by column_name)
+          from information_schema.column_privileges
+         where grantee = 'authenticated' and table_schema = 'public'
+           and table_name = 'news_posts' and privilege_type = 'UPDATE') as can_change,
+       has_any_column_privilege('anon', 'public.news_posts', 'SELECT, INSERT, UPDATE') as anon_rights;
+```
+
+Expected: one row, `can_add` and `can_change` both
+`body, paid_only, pinned, published, published_at, state, title`, and
+`anon_rights` = `false`.
+
+## 12. Make yourself and your cousin admins
 
 Accounts are only created by admins, through **Invite user**. Public sign-ups
 are disabled in Supabase (**Authentication** settings, "Allow new users to
@@ -882,7 +951,7 @@ admin. `plan`, `route` and the state can be changed by an admin in the admin
 screens, or by you here in the SQL Editor. A client can never change
 `plan`, `route` or `is_admin`, not even on their own profile.
 
-## 12. Run the RLS test
+## 13. Run the RLS test
 
 1. SQL Editor → **New query**. Paste **all** of `tests/rls_check.sql`, then
    click **Run**.
@@ -905,7 +974,9 @@ screens, or by you here in the SQL Editor. A client can never change
   checklist still never see each other's notes, details or dudas. The test admin also adds a few test files
   to the `news-files` bucket, small copies of photos included, and (migration 8) a few test PDFs
   to the `client-files` bucket, in test clients' folders, and (migration 9) a few test videos to the `news-videos` bucket and test comments, with client H in Baden-Württemberg (only their storage rows, no real content). For migration 10 it adds two test
-  steps on client B's checklist, "seen" rows and sent CVs for the test clients. Their names all start with `rls-test` /
+  steps on client B's checklist, "seen" rows and sent CVs for the test clients. For migration 11 the test admin adds four pinned
+  test posts (a paid-only one for Bayern, one for Thüringen, a hidden one
+  and a scheduled one). Their names all start with `rls-test` /
   `[rls-test]`, or they belong to a fake login.
   - To make some client-layer changes and one "seen" date older, it
     switches off their date trigger for a moment, only for the test
@@ -917,14 +988,15 @@ screens, or by you here in the SQL Editor. A client can never change
   fixed `search_path`, there are no views in `public`, and (since
   migration 9) no function in `public` or `private` takes a user ID.
 - **Checks:** it pretends to be each of them, the same way the website does
-  after a login, and runs 302 checks. (Before migration 10 there were 274,
+  after a login, and runs 311 checks. (Before migration 11 there were 302,
+  before migration 10 there were 274,
   before migration 9 there were 238,
   before migration 8 there were 210,
   before migration 7 there were 158,
   before migration 6 there were 147,
   before migration 5 there were 124, before migration 4 there were 93,
   before migration 3 there were 75, and before migration 2 there were 46.
-  The new version only works once migration 10 is applied.)
+  The new version only works once migration 11 is applied.)
 - **Clean-up:** it deletes everything it created, the test files included.
   Supabase may refuse plain-SQL deletes on stored files ("use the Storage
   API instead"); the test switches that guard off for its own run only
@@ -939,7 +1011,7 @@ screens, or by you here in the SQL Editor. A client can never change
 **Run it again** after every future migration that changes tables, grants
 or policies.
 
-## 13. Load a checklist template
+## 14. Load a checklist template
 
 Each of the owner's checklist templates is one JSON file in
 `content/checklists/`, named `<state>-<route>.json`

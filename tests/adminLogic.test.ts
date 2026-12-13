@@ -321,8 +321,8 @@ same('no state has no name', [stateName(null), stateName('xx')], ['', ''])
    =========================================================================== */
 {
   const now = Date.parse('2026-11-16T12:00:00Z')
-  same('not published: Borrador', newsStatus({ published: false, published_at: '2026-11-01T00:00:00Z' }, now), 'draft')
-  same('not published with a future date: still Borrador', newsStatus({ published: false, published_at: '2027-01-01T00:00:00Z' }, now), 'draft')
+  same('not published: Oculta', newsStatus({ published: false, published_at: '2026-11-01T00:00:00Z' }, now), 'draft')
+  same('not published with a future date: still Oculta', newsStatus({ published: false, published_at: '2027-01-01T00:00:00Z' }, now), 'draft')
   same('published, date in the future: Programada', newsStatus({ published: true, published_at: '2026-11-16T12:00:01Z' }, now), 'scheduled')
   same('published, date exactly now: Publicada', newsStatus({ published: true, published_at: '2026-11-16T12:00:00Z' }, now), 'published')
   same('published, date in the past: Publicada', newsStatus({ published: true, published_at: '2026-11-15T09:00:00+00:00' }, now), 'published')
