@@ -9,6 +9,17 @@ Private client area for medicalnetworklatam.com (Medical Network LATAM): Latin A
 - For anything bigger than a small fix, propose a short plan and wait for his approval before writing code.
 - Commit or push only when he asks.
 
+## How tasks run (since 13 Dec 2026)
+Ivan's decision, DECISIONS.md "Changes on 13 Dec 2026 (evening)". It replaces "propose a short plan and wait" above, except where the prompt asks for a plan first.
+- Build straight away: put the plan at the top of the pull request, build, run the checks (`npm test`, `npm run build`, `npm run lint`), open the pull request, and list your own choices under "Decided by Claude Code".
+- Merge main into the branch first if it changed.
+- Never connect to Supabase or run SQL against it; never ask for a password or key.
+- Merge only docs-only pull requests (every changed file is `.md` text, checks pass). Anything touching code, SQL, migrations, tests or `public/_headers` waits for the Claude chat's review and Ivan's merge.
+- Stop and ask Ivan first for: any change to `public/_headers`; any new outside service or address; anything that contradicts DECISIONS.md; deleting data; anything that costs money or touches legal texts.
+- Plan first only when the prompt says so (tasks where a wrong approach is expensive: a large new table design, logins, payments).
+- Database changes: a new migration, with checks in `supabase/tests/rls_check.sql` and a section in `supabase/README.md`. Ivan applies them by hand.
+- The pull request says what to test and which SQL to paste, in order.
+
 ## Stack
 - The website is a React + Vite single-page app, deployed to Cloudflare Pages (which builds it automatically on every push).
 - The backend is Supabase, project region Central EU (Frankfurt, eu-central-1): Postgres database, Auth for logins, and Row Level Security.
