@@ -204,14 +204,20 @@ export default function NovedadPost() {
 }
 
 /** One signed link (valid 1 hour) for each of this post's files: ONE
-    request for the full photos and the PDFs (bucket news-files), and one
-    for the videos (bucket news-videos, migration 9), sent together. The
-    storage service makes a link only for a file the reader may read
-    (migrations 5 and 9). If a request fails, the post is still shown and
-    each of its files says it couldn't be loaded. */
+    request for the full photos, the PDFs and the videos' preview frames
+    (bucket news-files, migration 12: the player's poster), and one for the
+    videos (bucket news-videos, migration 9), sent together. The storage
+    service makes a link only for a file the reader may read (migrations 5,
+    9 and 12). If a request fails, the post is still shown and each of its
+    files says it couldn't be loaded (a video without its poster still
+    plays). */
 async function fileLinks(client: NonNullable<typeof supabase>, post: NewsPost): Promise<Links> {
   const files = post.news_attachments ?? []
-  const inBucket = (bucket: string) => files.filter((a) => bucketOf(a.kind) === bucket).map((a) => a.path)
+  const posters = files.flatMap((a) => (a.kind === 'video' && a.thumb_path ? [a.thumb_path] : []))
+  const inBucket = (bucket: string) => [
+    ...files.filter((a) => bucketOf(a.kind) === bucket).map((a) => a.path),
+    ...(bucket === BUCKET ? posters : []),
+  ]
   const parts = await Promise.all([BUCKET, VIDEO_BUCKET].map(async (bucket): Promise<Links> => {
     const paths = inBucket(bucket)
     if (paths.length === 0) return {}
@@ -253,7 +259,10 @@ function FullPost({ post, readerState, links }: {
         {files.length > 0 && (
           <div className={styles.postFiles}>
             {files.map((file) => (
-              <PostFile key={file.id} file={file} url={links[file.path]} title={post.title} />
+              <PostFile
+                key={file.id} file={file} url={links[file.path]} title={post.title}
+                poster={file.kind === 'video' && file.thumb_path ? links[file.thumb_path] : undefined}
+              />
             ))}
           </div>
         )}
@@ -266,9 +275,16 @@ function FullPost({ post, readerState, links }: {
     service's own address (never inside this site, never as HTML).
     - a photo: shown whole, never taller than the screen and never cropped
       (design-hero/DESIGN-RULES.md); tapping it opens it full size
-    - a video: the browser's own player (VideoFile)
+    - a video: the browser's own player (VideoFile), with its preview frame
+      as the poster when it has one
     - a PDF: a row with its name and "Abrir PDF" */
-function PostFile({ file, url, title }: { file: Attachment; url: string | undefined; title: string }) {
+function PostFile({ file, url, title, poster }: {
+  file: Attachment
+  url: string | undefined
+  title: string
+  /** A video's preview frame (signed link), shown before it plays */
+  poster?: string
+}) {
   if (!url) {
     return (
       <p className={styles.fileMissing}>
@@ -287,7 +303,7 @@ function PostFile({ file, url, title }: { file: Attachment; url: string | undefi
       </a>
     )
   }
-  if (file.kind === 'video') return <VideoFile url={url} title={title} />
+  if (file.kind === 'video') return <VideoFile url={url} title={title} poster={poster} />
   return (
     <a className={styles.pdf} href={url} target="_blank" rel="noopener noreferrer">
       <span className={styles.pdfKind} aria-hidden="true">PDF</span>
@@ -305,13 +321,17 @@ function PostFile({ file, url, title }: { file: Attachment; url: string | undefi
     full screen by itself. Shown whole, like a photo: never wider than the
     cell, never taller than the screen.
 
+    With a preview frame (migration 12), the player shows it as its
+    "poster" until the reader presses play; without one, the browser shows
+    the video's first frame or a dark box, as before.
+
     Some browsers can't play every video: an iPhone's "Alta eficiencia"
     (HEVC) .mov plays on Apple devices but often not on Windows or Android.
     The browser then either reports an error or finds no picture in it
     (width 0, sound only). Either way, the player is replaced by a short
     message with "Abrir vídeo", which opens it in a new tab (the device may
     play or download it there). */
-function VideoFile({ url, title }: { url: string; title: string }) {
+function VideoFile({ url, title, poster }: { url: string; title: string; poster?: string }) {
   const [unplayable, setUnplayable] = useState(false)
   function onMetadata(e: SyntheticEvent<HTMLVideoElement>) {
     if (e.currentTarget.videoWidth === 0) setUnplayable(true)
@@ -328,7 +348,7 @@ function VideoFile({ url, title }: { url: string; title: string }) {
   }
   return (
     <video
-      className={styles.video} src={url} controls preload="metadata" playsInline
+      className={styles.video} src={url} poster={poster} controls preload="metadata" playsInline
       aria-label={videoLabel(title)}
       onError={() => setUnplayable(true)} onLoadedMetadata={onMetadata}
     >

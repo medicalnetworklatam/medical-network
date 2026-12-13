@@ -1,5 +1,5 @@
 -- =============================================================================
--- RLS check: proves the access rules from migrations 1 to 11 work.
+-- RLS check: proves the access rules from migrations 1 to 12 work.
 -- =============================================================================
 -- Paste this whole file into Supabase's SQL Editor and press "Run".
 -- Run it after every migration, and again after any change to policies or
@@ -28,6 +28,10 @@
 --      (only for the test users' own rows; it is on again straight away).
 --      For migration 11 the admin adds four pinned test posts (Bayern
 --      paid-only, Thüringen, a hidden one and a scheduled one).
+--      For migration 12 (previews of files) the admin adds a Bayern
+--      paid-only test post with a PDF and a video that have previews, and
+--      a few more test PDFs with previews in clients' folders of
+--      client-files (again only rows, no real content).
 --   3. Pretends to be each of them in turn, the same way the website would be
 --      after a login, and checks what they can and can't see or change.
 --   4. Deletes everything it created.
@@ -139,6 +143,28 @@ declare
   n_pin_hidden   uuid;   -- pinned, for Bayern, NOT published
   n_pin_future   uuid;   -- pinned, for Bayern, published, but its date is tomorrow
   pinned_news    uuid[]; -- the four above
+  -- migration 12: previews. A Bayern paid-only post with a PDF and a video
+  -- that have previews, an older PDF that gets one later, and a preview
+  -- with no row...
+  n_pv           uuid;
+  pv_pdf_file    text;
+  pv_pdf         text;
+  pv_vid_file    text;   -- in news-videos; its preview is in news-files
+  pv_vid         text;
+  pv_old_file    text;
+  pv_old         text;
+  pv_orphan      text;
+  news_preview_files text[];  -- the files above in news-files
+  -- ...and, in client-files, B's and G's PDFs with previews, B's older PDF
+  -- that gets one later, and a preview in B's folder with no row
+  dpv_b_doc      text;
+  dpv_b          text;
+  dpv_g_doc      text;
+  dpv_g          text;
+  dpv_old_doc    text;
+  dpv_old        text;
+  dpv_orphan     text;
+  doc_preview_files text[];   -- the seven files above
   -- the 16 state codes (the same list as public.state_code in migration 1)
   states  text[] := array['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv',
                           'ni', 'nw', 'rp', 'sl', 'sn', 'st', 'sh', 'th'];
@@ -331,14 +357,17 @@ begin
   end if;
   ok := ok + 1;
 
-  -- CHECK (migration 6): the website may send a small copy's path when it
-  -- adds a row, but never change it afterwards
-  if not has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'INSERT') then
-    raise exception 'FAIL: the website may not send thumb_path when it adds an attachment';
+  -- CHECK (migrations 6 and 12): the website may send a preview's path when
+  -- it adds a row, and (since migration 12) fill in an empty one later; the
+  -- trigger keep_news_attachment_thumb_path stops any other change (checked
+  -- in the migration 12 section). Logged-out visitors may do neither.
+  if not (has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'INSERT')
+      and has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'UPDATE')) then
+    raise exception 'FAIL: the website may not send thumb_path when it adds or completes an attachment';
   end if;
-  if has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'UPDATE')
-  or has_column_privilege('anon', 'public.news_attachments', 'thumb_path', 'INSERT') then
-    raise exception 'FAIL: thumb_path can be changed, or sent by a logged-out visitor';
+  if has_column_privilege('anon', 'public.news_attachments', 'thumb_path', 'INSERT')
+  or has_column_privilege('anon', 'public.news_attachments', 'thumb_path', 'UPDATE') then
+    raise exception 'FAIL: thumb_path can be sent by a logged-out visitor';
   end if;
   ok := ok + 1;
 
@@ -560,11 +589,12 @@ begin
   if rc <> 1 then raise exception 'FAIL: admin could not remove the row of a photo with a small copy'; end if;
   ok := ok + 1;
 
-  -- CHECK (migration 6): not even an admin can change a small copy's path
+  -- CHECK (migrations 6 and 12): not even an admin can change or remove a
+  -- small copy's path once it is set (the trigger of migration 12 refuses)
   begin
     update public.news_attachments set thumb_path = null where path = f_free;
     raise exception 'FAIL: admin changed the small copy of an attachment';
-  exception when insufficient_privilege then ok := ok + 1;
+  exception when check_violation then ok := ok + 1;
   end;
 
   -- CHECK: admin can change the order of a post's files, but nothing else
@@ -637,16 +667,16 @@ begin
   end loop;
   ok := ok + 1;
 
-  -- CHECK (migration 6): a small copy only belongs to a photo, in its own
-  -- post's folder, as "<uuid>.jpg" in lowercase, and is never the photo
-  -- itself
+  -- CHECK (migrations 6 and 12): a small copy (since migration 12 also a
+  -- PDF's or a video's preview) is in its own post's folder, as
+  -- "<uuid>.jpg" in lowercase, and is never the file itself
   for i in 1 .. 5 loop
     begin
       case i
-        when 1 then  -- a PDF with a small copy
+        when 1 then  -- a PDF whose preview is the PDF itself
+          txt := n_free::text || '/' || gen_random_uuid()::text || '.pdf';
           insert into public.news_attachments (post_id, kind, path, file_name, thumb_path)
-            values (n_free, 'pdf', n_free::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf',
-                    n_free::text || '/' || gen_random_uuid()::text || '.jpg');
+            values (n_free, 'pdf', txt, 'x.pdf', txt);
         when 2 then  -- the small copy in another post's folder
           insert into public.news_attachments (post_id, kind, path, file_name, thumb_path)
             values (n_free, 'image', n_free::text || '/' || gen_random_uuid()::text || '.jpg', 'x.jpg',
@@ -2332,10 +2362,11 @@ begin
   reset role;
   perform set_config('request.jwt.claims', '', true);
 
-  -- CHECK (migration 8): client_documents has RLS on, and the website may
-  -- read, delete, and add only user_id, path and file_name: never the id
-  -- or the date (the database sets them), never change a row, never empty
-  -- the whole table
+  -- CHECK (migrations 8 and 12): client_documents has RLS on, and the
+  -- website may read, delete, and add only user_id, path, file_name and
+  -- (since migration 12) thumb_path: never the id or the date (the
+  -- database sets them), never change a row except to fill in an empty
+  -- thumb_path (migration 12), never empty the whole table
   select count(*) into cnt from pg_class
    where oid = 'public.client_documents'::regclass and relrowsecurity;
   if cnt <> 1 then raise exception 'FAIL: client_documents has Row Level Security switched off'; end if;
@@ -2350,20 +2381,27 @@ begin
   or has_table_privilege('authenticated', 'public.client_documents', 'TRUNCATE')
   or has_column_privilege('authenticated', 'public.client_documents', 'id', 'INSERT')
   or has_column_privilege('authenticated', 'public.client_documents', 'created_at', 'INSERT')
-  or has_any_column_privilege('authenticated', 'public.client_documents', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.client_documents', 'id', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.client_documents', 'user_id', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.client_documents', 'path', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.client_documents', 'file_name', 'UPDATE')
+  or has_column_privilege('authenticated', 'public.client_documents', 'created_at', 'UPDATE')
+  or has_table_privilege('authenticated', 'public.client_documents', 'UPDATE')        -- whole-table update
   or has_any_column_privilege('anon', 'public.client_documents', 'SELECT, INSERT, UPDATE')
   or has_table_privilege('anon', 'public.client_documents', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
     raise exception 'FAIL: someone has more rights than needed on client_documents';
   end if;
   ok := ok + 1;
 
-  -- CHECK (migration 8): the bucket client-files is private, at most 10 MB
-  -- per file, and takes only PDF
+  -- CHECK (migrations 8 and 12): the bucket client-files is private, at
+  -- most 10 MB per file, and takes only PDF and (since migration 12, for
+  -- the previews) JPEG
   select count(*) into cnt from storage.buckets
    where id = 'client-files'
      and public is false
      and file_size_limit = 10485760
-     and allowed_mime_types = array['application/pdf'];
+     and cardinality(allowed_mime_types) = 2
+     and allowed_mime_types @> array['application/pdf', 'image/jpeg'];
   if cnt <> 1 then
     raise exception 'FAIL: the bucket client-files is missing, public, or has the wrong size limit or file types';
   end if;
@@ -3958,6 +3996,402 @@ begin
   end;
   ok := ok + 1;
 
+  -- ===========================================================================
+  -- Migration 12: real previews of files (thumb_path on PDFs, videos and
+  -- client_documents)
+  -- ===========================================================================
+  -- A preview is a small JPEG picture next to its file. It must be readable
+  -- exactly when its file is, by the same people. First, as you
+  -- (postgres), the safety nets; then the clients this section uses are
+  -- put back where it needs them: B and G paid in Bayern, A free in Bayern,
+  -- F paid in Thüringen.
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  update public.profiles set plan = 'paid', main_state = 'by', route = 'rls-test-route' where id in (b, cg);
+  update public.profiles set plan = 'free', main_state = 'by' where id = a;
+  update public.profiles set plan = 'paid', main_state = 'th' where id = cf;
+
+  -- CHECK (migration 12): thumb_path is "set once" on both tables, through
+  -- one trigger function that runs before a change of thumb_path
+  select string_agg(t.tgrelid::regclass::text || ':' || t.tgname || '=' || t.tgfoid::regproc::text, ','
+                    order by t.tgrelid::regclass::text) into txt
+    from pg_trigger t
+   where t.tgrelid in ('public.news_attachments'::regclass, 'public.client_documents'::regclass)
+     and not t.tgisinternal
+     and t.tgfoid = 'private.keep_thumb_path()'::regprocedure;
+  if txt is distinct from 'client_documents:keep_client_document_thumb_path=private.keep_thumb_path,'
+                          'news_attachments:keep_news_attachment_thumb_path=private.keep_thumb_path' then
+    raise exception 'FAIL: the set-once triggers of migration 12 are "%"', txt;
+  end if;
+  if has_function_privilege('authenticated', 'private.keep_thumb_path()', 'EXECUTE')
+  or has_function_privilege('anon', 'private.keep_thumb_path()', 'EXECUTE') then
+    raise exception 'FAIL: the website''s roles can run private.keep_thumb_path()';
+  end if;
+  ok := ok + 1;
+
+  -- CHECK (migration 12): client_documents has a rule to change rows
+  -- (admins only; only thumb_path can be sent); client-files still has
+  -- exactly three rules on storage.objects
+  select string_agg(cmd, ',' order by cmd) into txt from pg_policies
+   where schemaname = 'public' and tablename = 'client_documents';
+  if txt is distinct from 'DELETE,INSERT,SELECT,UPDATE' then
+    raise exception 'FAIL: client_documents has the rules "%" instead of DELETE,INSERT,SELECT,UPDATE', txt;
+  end if;
+  if not (has_column_privilege('authenticated', 'public.client_documents', 'thumb_path', 'INSERT')
+      and has_column_privilege('authenticated', 'public.client_documents', 'thumb_path', 'UPDATE')) then
+    raise exception 'FAIL: the website may not send client_documents.thumb_path';
+  end if;
+  if has_column_privilege('anon', 'public.client_documents', 'thumb_path', 'INSERT')
+  or has_column_privilege('anon', 'public.client_documents', 'thumb_path', 'UPDATE') then
+    raise exception 'FAIL: a logged-out visitor may send client_documents.thumb_path';
+  end if;
+  ok := ok + 1;
+
+  -- The test's files. News: a Bayern paid-only post with a PDF and a video
+  -- that have previews, a PDF without one (filled in later, like "Crear
+  -- vista previa") and a preview with NO row. Mis documentos: B and G each
+  -- have a PDF with a preview, B also one without (filled in later), and
+  -- a preview with NO row in B's folder.
+  dpv_b       := b::text  || '/' || gen_random_uuid()::text || '.jpg';
+  dpv_b_doc   := b::text  || '/' || gen_random_uuid()::text || '.pdf';
+  dpv_g       := cg::text || '/' || gen_random_uuid()::text || '.jpg';
+  dpv_g_doc   := cg::text || '/' || gen_random_uuid()::text || '.pdf';
+  dpv_old_doc := b::text  || '/' || gen_random_uuid()::text || '.pdf';
+  dpv_old     := b::text  || '/' || gen_random_uuid()::text || '.jpg';
+  dpv_orphan  := b::text  || '/' || gen_random_uuid()::text || '.jpg';
+  doc_preview_files := array[dpv_b_doc, dpv_b, dpv_g_doc, dpv_g, dpv_old_doc, dpv_old, dpv_orphan];
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as the ADMIN
+  -- ---------------------------------------------------------------------------
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  insert into public.news_posts (title, body, state, published, paid_only)
+    values ('[rls-test] vistas previas', '', 'by', true, true) returning id into n_pv;
+  pv_pdf_file := n_pv::text || '/' || gen_random_uuid()::text || '.pdf';
+  pv_pdf      := n_pv::text || '/' || gen_random_uuid()::text || '.jpg';
+  pv_vid_file := n_pv::text || '/' || gen_random_uuid()::text || '.mp4';
+  pv_vid      := n_pv::text || '/' || gen_random_uuid()::text || '.jpg';
+  pv_old_file := n_pv::text || '/' || gen_random_uuid()::text || '.pdf';
+  pv_old      := n_pv::text || '/' || gen_random_uuid()::text || '.jpg';
+  pv_orphan   := n_pv::text || '/' || gen_random_uuid()::text || '.jpg';
+  news_preview_files := array[pv_pdf_file, pv_pdf, pv_vid, pv_old_file, pv_old, pv_orphan];
+
+  -- CHECK: admin uploads a PDF and a video with their previews, the way the
+  -- website does it: the file, then its preview (always in news-files,
+  -- also a video's), then the row
+  insert into storage.objects (bucket_id, name)
+    select 'news-files', unnest(news_preview_files);
+  get diagnostics rc = row_count;
+  if rc <> 6 then raise exception 'FAIL: admin uploaded % of 6 news files of migration 12', rc; end if;
+  insert into storage.objects (bucket_id, name) values ('news-videos', pv_vid_file);
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not upload the video of migration 12'; end if;
+  insert into public.news_attachments (post_id, kind, path, file_name, sort_order, thumb_path)
+  values (n_pv, 'pdf',   pv_pdf_file, 'guia.pdf',  0, pv_pdf),
+         (n_pv, 'video', pv_vid_file, 'clase.mp4', 1, pv_vid),
+         (n_pv, 'pdf',   pv_old_file, 'antiguo.pdf', 2, null);
+  get diagnostics rc = row_count;
+  if rc <> 3 then raise exception 'FAIL: admin added % of 3 rows with previews (migration 12)', rc; end if;
+  ok := ok + 1;
+
+  -- CHECK: "Crear vista previa": admin fills in the empty preview of the
+  -- older PDF; after that, nobody can change it or remove it
+  update public.news_attachments set thumb_path = pv_old where path = pv_old_file and thumb_path is null;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not add a preview to an older news PDF'; end if;
+  begin
+    update public.news_attachments set thumb_path = pv_orphan where path = pv_old_file;
+    raise exception 'FAIL: admin replaced the preview of a news file';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.news_attachments set thumb_path = null where path = pv_old_file;
+    raise exception 'FAIL: admin removed the preview of a news file';
+  exception when check_violation then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: a video's preview follows the same name rule as every preview
+  -- (".jpg", in its own post's folder)
+  begin
+    insert into public.news_attachments (post_id, kind, path, file_name, thumb_path)
+      values (n_pv, 'video', n_pv::text || '/' || gen_random_uuid()::text || '.mov', 'x.mov',
+              n_pv::text || '/' || gen_random_uuid()::text || '.mov');
+    raise exception 'FAIL: a video''s preview that is not a .jpg was accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.news_attachments (post_id, kind, path, file_name, thumb_path)
+      values (n_pv, 'video', n_pv::text || '/' || gen_random_uuid()::text || '.mp4', 'x.mp4',
+              n_free::text || '/' || gen_random_uuid()::text || '.jpg');
+    raise exception 'FAIL: a video''s preview in another post''s folder was accepted';
+  exception when check_violation then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: admin uploads PDFs and their previews into clients' folders of
+  -- client-files (the bucket now also takes ".jpg"), then their rows
+  insert into storage.objects (bucket_id, name)
+    select 'client-files', unnest(doc_preview_files);
+  get diagnostics rc = row_count;
+  if rc <> 7 then raise exception 'FAIL: admin uploaded % of 7 client files of migration 12', rc; end if;
+  insert into public.client_documents (user_id, path, file_name, thumb_path)
+  values (b,  dpv_b_doc,   'Con vista previa.pdf', dpv_b),
+         (cg, dpv_g_doc,   'De G con vista previa.pdf', dpv_g),
+         (b,  dpv_old_doc, 'Antiguo.pdf', null);
+  get diagnostics rc = row_count;
+  if rc <> 3 then raise exception 'FAIL: admin added % of 3 client_documents rows with previews', rc; end if;
+  ok := ok + 1;
+
+  -- CHECK: client-files refuses badly named pictures, even from an admin:
+  -- a folder that isn't a profile, another picture type, capitals, the
+  -- uploaded file's own name
+  names := array[
+    gen_random_uuid()::text || '/' || gen_random_uuid()::text || '.jpg',
+    b::text || '/' || gen_random_uuid()::text || '.png',
+    b::text || '/' || gen_random_uuid()::text || '.JPG',
+    b::text || '/' || upper(gen_random_uuid()::text) || '.jpg',
+    b::text || '/primera-pagina.jpg'];
+  foreach txt in array names loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('client-files', txt);
+      raise exception 'FAIL: admin uploaded a client picture named %', txt;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: a document's preview is "<its own client's id>/<uuid>.jpg":
+  -- never in another client's folder, never another type, never in
+  -- capitals, never in a sub-folder, never the PDF itself
+  for i in 1 .. 5 loop
+    begin
+      case i
+        when 1 then insert into public.client_documents (user_id, path, file_name, thumb_path)
+                      values (b, b::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf',
+                              cg::text || '/' || gen_random_uuid()::text || '.jpg');
+        when 2 then insert into public.client_documents (user_id, path, file_name, thumb_path)
+                      values (b, b::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf',
+                              b::text || '/' || gen_random_uuid()::text || '.png');
+        when 3 then insert into public.client_documents (user_id, path, file_name, thumb_path)
+                      values (b, b::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf',
+                              b::text || '/' || upper(gen_random_uuid()::text) || '.jpg');
+        when 4 then insert into public.client_documents (user_id, path, file_name, thumb_path)
+                      values (b, b::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf',
+                              b::text || '/x/' || gen_random_uuid()::text || '.jpg');
+        when 5 then
+          txt := b::text || '/' || gen_random_uuid()::text || '.pdf';
+          insert into public.client_documents (user_id, path, file_name, thumb_path)
+            values (b, txt, 'x.pdf', txt);
+      end case;
+      raise exception 'FAIL: bad document preview number % of this check was accepted', i;
+    exception when check_violation then null;
+    end;
+  end loop;
+  ok := ok + 1;
+
+  -- CHECK: two documents can never share one preview
+  begin
+    insert into public.client_documents (user_id, path, file_name, thumb_path)
+      values (b, b::text || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf', dpv_b);
+    raise exception 'FAIL: a second document with the same preview was accepted';
+  exception when unique_violation then ok := ok + 1;
+  end;
+
+  -- CHECK: "Crear vista previa" for an older document: admin fills in the
+  -- empty preview once; then nobody changes or removes it; and nothing
+  -- else of the row can be changed
+  update public.client_documents set thumb_path = dpv_old where path = dpv_old_doc and thumb_path is null;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not add a preview to an older document'; end if;
+  begin
+    update public.client_documents set thumb_path = dpv_orphan where path = dpv_old_doc;
+    raise exception 'FAIL: admin replaced the preview of a document';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.client_documents set thumb_path = null where path = dpv_old_doc;
+    raise exception 'FAIL: admin removed the preview of a document';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.client_documents set file_name = 'Cambiado.pdf' where path = dpv_old_doc;
+    raise exception 'FAIL: admin changed the name of a client document';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- CHECK: admin reads every preview, also the ones with no row
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = any (doc_preview_files);
+  if cnt <> 7 then raise exception 'FAIL: admin reads % of the 7 client files of migration 12', cnt; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-files' and name = any (news_preview_files);
+  if cnt <> 6 then raise exception 'FAIL: admin reads % of the 6 news files of migration 12', cnt; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as CLIENT B (paid, Bayern)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: B reads the previews of the post's PDF and video (in news-files)
+  -- and of the older PDF, exactly like the files themselves; never the
+  -- preview that has no row
+  select count(*) into cnt from storage.objects
+   where bucket_id = 'news-files' and name in (pv_pdf, pv_vid, pv_old, pv_pdf_file, pv_old_file);
+  if cnt <> 5 then raise exception 'FAIL: paid client B reads % of the 5 news files and previews of migration 12', cnt; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-files' and name = pv_orphan;
+  if cnt <> 0 then raise exception 'FAIL: paid client B reads a news preview that has no row'; end if;
+  ok := ok + 1;
+
+  -- CHECK: B reads their own documents' previews, but not G's, and not the
+  -- one in their own folder that has no row (also when listing the folder)
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name in (dpv_b, dpv_old);
+  if cnt <> 2 then raise exception 'FAIL: paid client B reads % of their own 2 document previews', cnt; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name in (dpv_g, dpv_g_doc);
+  if cnt <> 0 then raise exception 'FAIL: paid client B reads client G''s document or its preview'; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = dpv_orphan;
+  if cnt <> 0 then raise exception 'FAIL: paid client B reads a document preview that has no row'; end if;
+  select count(*) into cnt from storage.objects
+   where bucket_id = 'client-files' and name like b::text || '/%' and name = any (doc_preview_files);
+  if cnt <> 4 then raise exception 'FAIL: listing their folder shows paid client B % of migration 12''s files instead of 4', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't add a preview, neither to a row nor as a file, also not
+  -- in their own folder (their change finds no row; the upload is refused)
+  update public.client_documents set thumb_path = b::text || '/' || gen_random_uuid()::text || '.jpg'
+   where path = dpv_b_doc;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B changed the preview of their own document'; end if;
+  update public.news_attachments set thumb_path = n_pv::text || '/' || gen_random_uuid()::text || '.jpg'
+   where path = pv_pdf_file;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B changed the preview of a news file'; end if;
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('client-files', b::text || '/' || gen_random_uuid()::text || '.jpg');
+    raise exception 'FAIL: client B uploaded a picture to client-files';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as CLIENT G (paid, Bayern, same route as B)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cg, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: another client can't read a preview: G reads their own, none of
+  -- B's (so G can't get a signed link for them either)
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = dpv_g;
+  if cnt <> 1 then raise exception 'FAIL: client G cannot read their own document preview'; end if;
+  select count(*) into cnt from storage.objects
+   where bucket_id = 'client-files' and name in (dpv_b, dpv_old, dpv_orphan);
+  if cnt <> 0 then raise exception 'FAIL: client G reads % of client B''s document previews', cnt; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as CLIENT F (paid, Thüringen) and CLIENT A (FREE, Bayern)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cf, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: a client of another state reads none of the Bayern post's
+  -- previews, and no document preview of B or G
+  select count(*) into cnt from storage.objects where bucket_id = 'news-files' and name = any (news_preview_files);
+  if cnt <> 0 then raise exception 'FAIL: Thüringen client F reads % previews of a Bayern post', cnt; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = any (doc_preview_files);
+  if cnt <> 0 then raise exception 'FAIL: client F reads % document previews of other clients', cnt; end if;
+  ok := ok + 1;
+
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: a free client reads no preview of a paid-only post and no
+  -- document preview
+  select count(*) into cnt from storage.objects where bucket_id = 'news-files' and name = any (news_preview_files);
+  if cnt <> 0 then raise exception 'FAIL: free client A reads % previews of a paid-only post', cnt; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = any (doc_preview_files);
+  if cnt <> 0 then raise exception 'FAIL: free client A reads % document previews', cnt; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as a LOGGED-OUT visitor (anon)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+
+  -- CHECK: a logged-out visitor reads no preview
+  begin
+    select count(*) into cnt from storage.objects
+     where name = any (news_preview_files || doc_preview_files);
+  exception when insufficient_privilege then cnt := 0;
+  end;
+  if cnt <> 0 then raise exception 'FAIL: a logged-out visitor reads % previews', cnt; end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 12, as the ADMIN again: deleting a file removes its preview
+  -- ---------------------------------------------------------------------------
+  -- The database can't delete stored files by itself (Supabase keeps them
+  -- outside the database). The website deletes the row, then the file AND
+  -- its preview (tests/newsFiles.test.ts and tests/clientFiles.test.ts check
+  -- that it always names both). Here: once the row is gone, no client can
+  -- read the preview any more, and the admin can delete both files.
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  delete from public.client_documents where path = dpv_b_doc;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not delete a document with a preview'; end if;
+  delete from public.news_attachments where path = pv_pdf_file;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not remove a news PDF with a preview'; end if;
+
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: B no longer reads the deleted document, its preview, the removed
+  -- news PDF or its preview; the other previews are still there
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name in (dpv_b_doc, dpv_b);
+  if cnt <> 0 then raise exception 'FAIL: client B still reads a deleted document or its preview'; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'news-files' and name in (pv_pdf_file, pv_pdf);
+  if cnt <> 0 then raise exception 'FAIL: client B still reads a removed news PDF or its preview'; end if;
+  select count(*) into cnt from storage.objects where bucket_id = 'client-files' and name = dpv_old;
+  if cnt <> 1 then raise exception 'FAIL: client B lost the preview of a document that was not deleted'; end if;
+  ok := ok + 1;
+
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: the admin deletes the file and its preview together, as the
+  -- website does (one request per bucket)
+  delete from storage.objects where bucket_id = 'client-files' and name in (dpv_b_doc, dpv_b);
+  get diagnostics rc = row_count;
+  if rc <> 2 then raise exception 'FAIL: admin deleted % of a document and its preview', rc; end if;
+  delete from storage.objects where bucket_id = 'news-files' and name in (pv_pdf_file, pv_pdf);
+  get diagnostics rc = row_count;
+  if rc <> 2 then raise exception 'FAIL: admin deleted % of a news PDF and its preview', rc; end if;
+  ok := ok + 1;
+
   -- ---------------------------------------------------------------------------
   -- Clean up, as you (postgres) again
   -- ---------------------------------------------------------------------------
@@ -3972,6 +4406,10 @@ begin
   -- Deleting the logins removed their client_documents rows, but not their
   -- files (known limit of migration 8): remove the test files by hand
   delete from storage.objects where bucket_id = 'client-files' and name = any (doc_files);
+  -- (migration 12) its previews, news previews and the video
+  delete from storage.objects where bucket_id = 'client-files' and name = any (doc_preview_files);
+  delete from storage.objects where bucket_id = 'news-files' and name = any (news_preview_files);
+  delete from storage.objects where bucket_id = 'news-videos' and name = pv_vid_file;
   delete from public.checklist_templates where route like 'rls-test-%';
   delete from public.checklist_items where code like 'rls-test-%' or route like 'rls-test-%';
   delete from public.routes where code like 'rls-test-%';
@@ -4003,6 +4441,10 @@ begin
            where bucket_id = 'news-videos' and name = any (video_files))
        + (select count(*) from public.expediente_seen where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
        + (select count(*) from public.cv_submissions where user_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from storage.objects
+           where (bucket_id = 'client-files' and name = any (doc_preview_files))
+              or (bucket_id = 'news-files' and name = any (news_preview_files))
+              or (bucket_id = 'news-videos' and name = pv_vid_file))
     into cnt;
   if cnt <> 0 then raise exception 'FAIL: % test rows were left behind', cnt; end if;
   ok := ok + 1;

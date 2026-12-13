@@ -370,6 +370,38 @@
   height: 100%;
   object-fit: cover;
 }
+/* A PDF's first page is cropped from the top, so its heading shows */
+.tile-img.is-page { object-position: top; }
+/* On a PDF's or a video's picture (migration 12): a small "PDF" chip, or a
+   play mark (a triangle drawn with borders), in the tile's corner, sized on
+   the square (cqi) */
+.tile-marked { position: relative; }
+.tile-mark {
+  position: absolute;
+  right: clamp(3px, 3cqi, 6px);
+  bottom: clamp(3px, 3cqi, 6px);
+  padding: .3em .45em;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(8px, 5.5cqi, 11px);
+  letter-spacing: .12em;
+}
+.tile-mark.is-play {
+  width: clamp(16px, 11cqi, 26px);
+  height: clamp(16px, 11cqi, 26px);
+  padding: 0;
+}
+.tile-mark.is-play::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  transform: translate(-50%, -50%);
+  border-left: .5em solid var(--ink);
+  border-top: .3em solid transparent;
+  border-bottom: .3em solid transparent;
+  font-size: clamp(10px, 7cqi, 16px);
+}
 /* "FOTO" (a photo without a small copy) and "PDF" */
 .tile-word,
 .tile-pdf,

@@ -23,14 +23,17 @@ type Loaded =
     team uploaded for this client, newest first. Since 30 Nov 2026 a grid
     of cards, like Google Drive's file grid: a big PDF tile, the name and
     the date (German time); the whole card opens the PDF in a new tab.
+    Since migration 12 the tile shows the document's first page when it
+    has a preview (documents uploaded earlier keep the "PDF" tile until an
+    admin presses "Crear vista previa").
     - free clients see one message, and the page asks for nothing (the
       database would refuse anyway)
     - the database (RLS, migration 8) decides which rows and files a client
       may read: only their own, and only while paid. The page also asks
       only for the logged-in user's own rows, because admins could read
       everyone's.
-    - one request makes the signed links (valid 1 hour) for every file on
-      the page
+    - one request makes the signed links (valid 1 hour) for every file and
+      every preview on the page
     File names are plain text, never HTML. */
 export default function Documentos() {
   usePageTitle('Mis documentos · Medical Network')
@@ -123,13 +126,22 @@ function DocumentList({ userId }: { userId: string }) {
       <ul className={styles.grid} aria-label="Tus documentos">
         {current.documents.map((doc) => {
           const url = current.links[doc.path]
+          const page = doc.thumb_path ? current.links[doc.thumb_path] : undefined
           /* The card's words. The name is cut after two lines on screen
              only: the whole name stays in the text, so screen readers read
              it in full, and "title" shows it on mouse hover. Plain text
              only (never HTML). */
           const body = (
             <>
-              <span className={styles.tile} aria-hidden="true">PDF</span>
+              {page ? (
+                /* The first page, cropped from the top (decoration: the
+                   name is next to it) */
+                <span className={styles.tile + ' ' + styles.hasPage} aria-hidden="true">
+                  <img className={styles.page} src={page} alt="" loading="lazy" decoding="async" />
+                </span>
+              ) : (
+                <span className={styles.tile} aria-hidden="true">PDF</span>
+              )}
               <span className={styles.info}>
                 <span className={styles.name} title={doc.file_name}>{doc.file_name}</span>
                 <span className={styles.date}>
@@ -163,12 +175,13 @@ function DocumentList({ userId }: { userId: string }) {
   )
 }
 
-/** One signed link for each document, in ONE request. The storage service
-    makes a link only for a file the reader may read (migration 8). If the
-    request fails, the list is still shown and each file says it couldn't
-    be loaded. */
+/** One signed link for each document and each preview, in ONE request.
+    The storage service makes a link only for a file the reader may read
+    (migrations 8 and 12: only their own, while paid). If the request
+    fails, the list is still shown and each file says it couldn't be
+    loaded. */
 async function fileLinks(client: NonNullable<typeof supabase>, documents: ClientDocument[]): Promise<Links> {
-  const paths = documents.map((d) => d.path)
+  const paths = documents.flatMap((d) => (d.thumb_path ? [d.path, d.thumb_path] : [d.path]))
   if (paths.length === 0) return {}
   try {
     const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS)

@@ -1,7 +1,9 @@
 /* Tests for "Mis documentos" (src/lib/clientFiles.ts): the checks the
    admin's "Subir PDF" makes in the browser before uploading (PDF type,
    the "%PDF-" start, at most 10 MB), how long names are shortened, the
-   storage path and the order of the list.
+   storage path and the order of the list. Since migration 12 also the
+   first page's preview: its path, and that deleting a document always
+   deletes its preview too.
 
    Run with:  npm test
    It needs no database, no internet and no browser. Every file and ID
@@ -11,8 +13,9 @@
    Node.js 22 runs this TypeScript file directly. */
 
 import {
-  checkPdf, documentName, documentPath, isDocumentPath, pdfError, sortDocuments,
-  ACCEPT, BUCKET, MAX_BYTES, NOT_A_PDF, NOT_PDF_TYPE, PDF_TOO_BIG,
+  checkPdf, documentName, documentPath, documentPreviewPath, documentRemovals, isDocumentPath, isDocumentPreviewPath,
+  pdfError, sortDocuments,
+  ACCEPT, BUCKET, DOCUMENT_COLUMNS, MAX_BYTES, NOT_A_PDF, NOT_PDF_TYPE, PDF_TOO_BIG,
 } from '../src/lib/clientFiles.ts'
 
 let passed = 0
@@ -93,6 +96,24 @@ check('".PDF" is refused', isDocumentPath(client + '/aaaaaaaa-bbbb-4ccc-8ddd-eee
 check('a sub-folder is refused', isDocumentPath(client + '/x/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.pdf', client), false)
 check('the file\'s own name is refused', isDocumentPath(client + '/Antrag.pdf', client), false)
 check('a folder that isn\'t a uuid is refused', isDocumentPath('carpeta/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.pdf', 'carpeta'), false)
+
+/* ---------- The first page's preview (migration 12) ---------- */
+const preview = documentPreviewPath(client, uuid)
+check('preview path: client folder, lowercase uuid, .jpg', preview, client + '/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.jpg')
+check('preview path follows the database rule', isDocumentPreviewPath(preview, client), true)
+check('a new random preview path follows the rule', isDocumentPreviewPath(documentPreviewPath(client), client), true)
+check('two new preview paths differ', documentPreviewPath(client) === documentPreviewPath(client), false)
+check('a preview is never the PDF itself', documentPreviewPath(client) === documentPath(client), false)
+check('a PDF path is not a preview path', isDocumentPreviewPath(path, client), false)
+check('a preview in another client\'s folder is refused', isDocumentPreviewPath(preview, other), false)
+check('a preview in capitals is refused', isDocumentPreviewPath(client + '/' + uuid + '.jpg', client), false)
+check('a preview with the file\'s own name is refused', isDocumentPreviewPath(client + '/Antrag.jpg', client), false)
+check('a .png preview is refused', isDocumentPreviewPath(client + '/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png', client), false)
+check('deleting a document deletes the PDF and its preview, in one request',
+  documentRemovals({ path, thumb_path: preview }), [path, preview])
+check('deleting an older document deletes only the PDF (no empty entry)',
+  documentRemovals({ path, thumb_path: null }), [path])
+check('the page asks for the preview with every document', DOCUMENT_COLUMNS.split(', ').includes('thumb_path'), true)
 
 /* ---------- Order: newest first ---------- */
 const docs = [

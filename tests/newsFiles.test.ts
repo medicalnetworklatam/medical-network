@@ -6,6 +6,9 @@
    photo, and the tiles and screen-reader summary of the Novedades list.
    Since migration 9 also videos (MP4, MOV): their types, their bucket,
    their tile, how they are counted and their upload messages.
+   Since migration 12 also the previews of PDFs and videos: their path,
+   which tile shows which picture, which files still need "Crear vista
+   previa", and which files are deleted from which bucket.
 
    Run with:  npm test
    It needs no database, no internet and no browser (shrinking the photo
@@ -16,8 +19,8 @@
 
 import {
   altText, bucketOf, filePath, filesCount, filesSummary, fileTypeError, fileTypeOf, fitSize, looksLikePdf, moveItem,
-  nextSortOrder, orderChanges, previewTiles, shortName, sortAttachments, storageErrorMessage, storagePaths, thumbPath,
-  thumbSize, typeOf, videoLabel,
+  nextSortOrder, orderChanges, previewTiles, shortName, sortAttachments, storageErrorMessage, storageRemovals, thumbPath,
+  thumbSize, tilePicture, typeOf, needsPreview, videoLabel,
   ACCEPT, HEIC, MAX_NAME, MAX_VIDEO_BYTES, THUMB_SIDE, WRONG_TYPE,
 } from '../src/lib/newsFiles.ts'
 import { NO_CONNECTION } from '../src/lib/dataErrors.ts'
@@ -77,7 +80,8 @@ check('PDFs go to news-files', bucketOf('pdf'), 'news-files')
 check('the video limit is 50 MB (52428800 bytes, like the bucket)', MAX_VIDEO_BYTES, 52428800)
 check('a video\'s name for screen readers', videoLabel('Webinar'), 'Vídeo de la novedad «Webinar»')
 check('a video path has no file name in it', /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.mov$/.test(filePath('11111111-1111-4111-8111-111111111111', 'mov')), true)
-check('removing a video deletes only the video', storagePaths({ path: 'p/v.mp4', thumb_path: null }), ['p/v.mp4'])
+check('removing a video without a preview deletes only the video',
+  storageRemovals({ kind: 'video', path: 'p/v.mp4', thumb_path: null }), [{ bucket: 'news-videos', paths: ['p/v.mp4'] }])
 
 /* ---------- Photo size: longest side at most 2000 px, never bigger ---------- */
 check('landscape photo', fitSize(4032, 3024), { width: 2000, height: 1500 })
@@ -134,11 +138,28 @@ check('small copy is always a .jpg', thumbPath(post).endsWith('.jpg'), true)
   const photo = filePath(post, 'jpg')
   check('small copy is never the photo\'s own path', thumbPath(post) === photo, false)
 }
-check('removing a photo with a small copy deletes both files',
-  storagePaths({ path: post + '/p.jpg', thumb_path: post + '/t.jpg' }), [post + '/p.jpg', post + '/t.jpg'])
+check('removing a photo with a small copy deletes both files, in one request',
+  storageRemovals({ kind: 'image', path: post + '/p.jpg', thumb_path: post + '/t.jpg' }),
+  [{ bucket: 'news-files', paths: [post + '/p.jpg', post + '/t.jpg'] }])
 check('removing an old photo deletes only the photo (no empty entry)',
-  storagePaths({ path: post + '/p.jpg', thumb_path: null }), [post + '/p.jpg'])
-check('removing a PDF deletes only the PDF', storagePaths({ path: post + '/d.pdf', thumb_path: null }), [post + '/d.pdf'])
+  storageRemovals({ kind: 'image', path: post + '/p.jpg', thumb_path: null }), [{ bucket: 'news-files', paths: [post + '/p.jpg'] }])
+check('removing an old PDF deletes only the PDF',
+  storageRemovals({ kind: 'pdf', path: post + '/d.pdf', thumb_path: null }), [{ bucket: 'news-files', paths: [post + '/d.pdf'] }])
+
+/* ---------- Previews of PDFs and videos (migration 12) ---------- */
+check('removing a PDF deletes the PDF and its first page, both in news-files',
+  storageRemovals({ kind: 'pdf', path: post + '/d.pdf', thumb_path: post + '/t.jpg' }),
+  [{ bucket: 'news-files', paths: [post + '/d.pdf', post + '/t.jpg'] }])
+check('removing a video deletes the video (news-videos) AND its frame (news-files)',
+  storageRemovals({ kind: 'video', path: post + '/v.mov', thumb_path: post + '/t.jpg' }),
+  [{ bucket: 'news-videos', paths: [post + '/v.mov'] }, { bucket: 'news-files', paths: [post + '/t.jpg'] }])
+check('a removal always names the preview when there is one (every kind)',
+  (['image', 'pdf', 'video'] as const).every((kind) =>
+    storageRemovals({ kind, path: post + '/f', thumb_path: post + '/t.jpg' }).flatMap((r) => r.paths).includes(post + '/t.jpg')), true)
+check('a PDF\'s or a video\'s preview path follows the same database rule (post folder, lowercase .jpg)',
+  UUID_PATH.test(thumbPath(post)) && thumbPath(post).startsWith(post + '/'), true)
+check('a file without a preview offers "Crear vista previa"', needsPreview({ thumb_path: null }), true)
+check('a file with a preview doesn\'t', needsPreview({ thumb_path: post + '/t.jpg' }), false)
 
 /* ---------- The preview's file area on the Novedades list ---------- */
 const photo = (n: number) => ({ kind: 'image' as const, thumb_path: 't' + n + '.jpg' })
@@ -147,24 +168,24 @@ const pdf = { kind: 'pdf' as const, thumb_path: null }
 const many = (n: number) => Array.from({ length: n }, (_, i) => photo(i + 1))
 const video = { kind: 'video' as const, thumb_path: null }
 check('no files: no tiles', previewTiles([]), [])
-check('1 video: a "Vídeo" tile', previewTiles([video]), [{ kind: 'video' }])
-check('a photo and a video', previewTiles([photo(1), video]), [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'video' }])
+check('1 video without a frame: a "Vídeo" tile', previewTiles([video]), [{ kind: 'video', path: null }])
+check('a photo and a video', previewTiles([photo(1), video]), [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'video', path: null }])
 check('5 files with a video: the first three, then "5"', previewTiles([video, pdf, photo(1), photo(2), photo(3)]),
-  [{ kind: 'video' }, { kind: 'pdf' }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 5 }])
+  [{ kind: 'video', path: null }, { kind: 'pdf', path: null }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 5 }])
 check('1 file: one tile (fills the square)', previewTiles([photo(1)]), [{ kind: 'thumb', path: 't1.jpg' }])
 check('1 old photo: a "Foto" tile', previewTiles([oldPhoto]), [{ kind: 'photo' }])
-check('1 PDF: a "PDF" tile', previewTiles([pdf]), [{ kind: 'pdf' }])
+check('1 PDF: a "PDF" tile', previewTiles([pdf]), [{ kind: 'pdf', path: null }])
 check('2 files: two tiles (a column), in their order', previewTiles([pdf, photo(1)]),
-  [{ kind: 'pdf' }, { kind: 'thumb', path: 't1.jpg' }])
+  [{ kind: 'pdf', path: null }, { kind: 'thumb', path: 't1.jpg' }])
 check('3 files: the three files, then a black tile with "3"', previewTiles([pdf, oldPhoto, photo(1)]),
-  [{ kind: 'pdf' }, { kind: 'photo' }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 3 }])
+  [{ kind: 'pdf', path: null }, { kind: 'photo' }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 3 }])
 check('4 files: all four, no number', previewTiles([photo(1), photo(2), photo(3), pdf]),
-  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'thumb', path: 't2.jpg' }, { kind: 'thumb', path: 't3.jpg' }, { kind: 'pdf' }])
+  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'thumb', path: 't2.jpg' }, { kind: 'thumb', path: 't3.jpg' }, { kind: 'pdf', path: null }])
 check('5 files: the first three, then "5"', previewTiles(many(5)),
   [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'thumb', path: 't2.jpg' }, { kind: 'thumb', path: 't3.jpg' },
     { kind: 'count', count: 5 }])
 check('6 files: the first three, then the total "6" (not "+N")', previewTiles([photo(1), oldPhoto, pdf, photo(4), photo(5), pdf]),
-  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'photo' }, { kind: 'pdf' }, { kind: 'count', count: 6 }])
+  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'photo' }, { kind: 'pdf', path: null }, { kind: 'count', count: 6 }])
 check('10 files: "10"', previewTiles(many(10))[3], { kind: 'count', count: 10 })
 check('tiles per number of files: 0, 1, 2, 4, 4, 4, 4',
   [0, 1, 2, 3, 4, 5, 6].map((n) => previewTiles(many(n)).length), [0, 1, 2, 4, 4, 4, 4])
@@ -229,6 +250,17 @@ check('too big (HTTP status)', storageErrorMessage({ status: 413 }), 'El archivo
 check('wrong type, no kind (Mis documentos): the message as before',
   storageErrorMessage({ status: 400, statusCode: '415' }), 'Solo se pueden subir fotos (JPG, PNG o WebP) y archivos PDF.')
 check('wrong type in Novedades: names videos too', storageErrorMessage({ status: 400, statusCode: '415' }, 'video'), WRONG_TYPE)
+const pagedPdf = { kind: 'pdf' as const, thumb_path: 'p1.jpg' }
+const framedVideo = { kind: 'video' as const, thumb_path: 'v1.jpg' }
+check('1 PDF with its first page: a PDF tile with the picture', previewTiles([pagedPdf]), [{ kind: 'pdf', path: 'p1.jpg' }])
+check('1 video with its frame: a video tile with the picture', previewTiles([framedVideo]), [{ kind: 'video', path: 'v1.jpg' }])
+check('mixed: each tile keeps its own kind (so its own mark)', previewTiles([framedVideo, pagedPdf, oldPhoto, photo(1), pdf]),
+  [{ kind: 'video', path: 'v1.jpg' }, { kind: 'pdf', path: 'p1.jpg' }, { kind: 'photo' }, { kind: 'count', count: 5 }])
+check('the picture of each tile: small copy, first page, frame; none for words and numbers',
+  previewTiles([photo(1), pagedPdf, framedVideo, pdf, video]).map(tilePicture), ['t1.jpg', 'p1.jpg', 'v1.jpg', null])
+check('no picture for an old photo, a PDF or video without one, or the number',
+  [{ kind: 'photo' } as const, { kind: 'pdf', path: null } as const, { kind: 'video', path: null } as const,
+    { kind: 'count', count: 3 } as const].map(tilePicture), [null, null, null, null])
 check('too big video', storageErrorMessage({ status: 413 }, 'video'), 'El vídeo pesa más de 50 MB.')
 check('too big photo (with its kind)', storageErrorMessage({ status: 413 }, 'image'), 'El archivo pesa más de 10 MB.')
 check('not allowed', storageErrorMessage({ status: 400, statusCode: '403' }).startsWith('No se permitió.'), true)

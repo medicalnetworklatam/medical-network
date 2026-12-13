@@ -8,6 +8,12 @@
    by the database (migration 8), never by this code: a paid client reads
    only the files that have their own client_documents row.
 
+   Since migration 12 a document may also have a preview: its first page
+   as a small JPEG (about 480 px) at "<client id>/<another random
+   uuid>.jpg" in the same bucket, made in the admin's browser
+   (src/lib/filePreview.ts) and readable exactly when the PDF is: by its
+   own client while paid, and by admins.
+
    Same pattern as news files (src/lib/newsFiles.ts), whose helpers are
    reused here: the name shortening, the "%PDF-" check, the 10 MB limit,
    the 1-hour signed links and the storage error messages.
@@ -34,9 +40,12 @@ export interface ClientDocument {
   user_id: string
   path: string
   file_name: string
+  /** The first page's preview (migration 12), or null (uploaded earlier,
+      or the preview couldn't be made) */
+  thumb_path: string | null
   created_at: string
 }
-export const DOCUMENT_COLUMNS = 'id, user_id, path, file_name, created_at'
+export const DOCUMENT_COLUMNS = 'id, user_id, path, file_name, thumb_path, created_at'
 
 /** Spanish message when a chosen file can't be uploaded, or '' when it
     can. Checked in this order: the type the browser reports must be PDF,
@@ -68,6 +77,18 @@ export function documentPath(clientId: string, uuid: string = crypto.randomUUID(
   return clientId.toLowerCase() + '/' + uuid.toLowerCase() + '.pdf'
 }
 
+/** Where a document's preview goes: "<client id>/<another random
+    uuid>.jpg", lowercase, in client-files (never the PDF's own path) */
+export function documentPreviewPath(clientId: string, uuid: string = crypto.randomUUID()): string {
+  return clientId.toLowerCase() + '/' + uuid.toLowerCase() + '.jpg'
+}
+
+/** The files to delete from client-files when a document is deleted: the
+    PDF, and its preview when it has one (one request) */
+export function documentRemovals(doc: Pick<ClientDocument, 'path' | 'thumb_path'>): string[] {
+  return doc.thumb_path ? [doc.path, doc.thumb_path] : [doc.path]
+}
+
 /** The same rule as the database's check on client_documents.path: a
     lowercase uuid folder that is this client's id, a lowercase uuid name,
     ".pdf" */
@@ -75,6 +96,14 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const PATH = new RegExp('^(' + UUID + ')/' + UUID + '\\.pdf$')
 export function isDocumentPath(path: string, clientId: string): boolean {
   const match = PATH.exec(path)
+  return match !== null && match[1] === clientId
+}
+
+/** The same rule as the database's check on client_documents.thumb_path
+    (migration 12): this client's folder, a lowercase uuid name, ".jpg" */
+const PREVIEW_PATH = new RegExp('^(' + UUID + ')/' + UUID + '\\.jpg$')
+export function isDocumentPreviewPath(path: string, clientId: string): boolean {
+  const match = PREVIEW_PATH.exec(path)
   return match !== null && match[1] === clientId
 }
 
