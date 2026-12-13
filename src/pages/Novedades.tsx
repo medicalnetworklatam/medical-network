@@ -12,6 +12,7 @@ import {
 } from '../lib/newsFiles.ts'
 import { readListScroll, saveListScroll, type FromList } from '../lib/listScroll.ts'
 import { commentsCount } from '../lib/postText.ts'
+import { readerOrder } from '../lib/newsOrder.ts'
 import styles from './Novedades.module.css'
 
 /** What the list needs of a post's file: its kind, its small copy (photos
@@ -30,6 +31,8 @@ interface NewsPost {
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
+  /** Pinned to the top (migration 11): only changes the order */
+  pinned: boolean
   /** Its photos, PDFs and videos (only those the reader may see: the
       database decides) */
   news_attachments: PreviewFile[]
@@ -54,6 +57,8 @@ type NewsResult =
     (AreaLayout.tsx: links, calendar preview, "Cerrar sesión") and the news
     on the light side, each post in its own ruled frame.
 
+    Pinned posts come first, the newest pinned on top, with a "Fijada"
+    chip (DECISIONS.md, 13 Dec 2026, late night; src/lib/newsOrder.ts).
     Each post is a preview (DECISIONS.md, 18 Nov 2026, evening): date, tag,
     title, the start of the text, and its files as small tiles. The whole
     preview opens the full post, /novedades/<id> (NovedadPost.tsx). Going
@@ -97,16 +102,18 @@ export default function Novedades() {
         const now = new Date()
         const { data, error } = await client
           .from('news_posts')
-          .select('id, title, body, published, published_at, state, news_attachments(' + PREVIEW_FILE_COLUMNS + '), news_comments(count)')
+          .select('id, title, body, published, published_at, state, pinned, news_attachments(' + PREVIEW_FILE_COLUMNS + '), news_comments(count)')
           .eq('published', true)
           .lte('published_at', now.toISOString())
           .or(stateFilter(state))
+          .order('pinned', { ascending: false })
           .order('published_at', { ascending: false })
           .returns<NewsPost[]>()
         if (error) {
           result = { key, ok: false, error: dataErrorMessage(error) }
         } else {
-          const posts = (data ?? []).filter((post) => visibleToClientOf(post, state, now))
+          // Pinned first (newest pinned on top), then the rest, newest first
+          const posts = readerOrder((data ?? []).filter((post) => visibleToClientOf(post, state, now)))
           result = { key, ok: true, posts, links: await thumbLinks(client, posts) }
         }
       } catch (err) {
@@ -246,7 +253,10 @@ function Post({ post, to, readerState, links, onOpen }: {
   const state: FromList = { fromList: true }
   return (
     <article className={styles.post + ' ' + styles.isPreview}>
-      <NewsMeta publishedAt={post.published_at} state={post.state} readerState={readerState} filesNote={filesCount(files)} />
+      <NewsMeta
+        publishedAt={post.published_at} state={post.state} readerState={readerState} filesNote={filesCount(files)}
+        pinned={post.pinned === true}
+      />
       <div className={styles.preview + (tiles.length ? ' ' + styles.hasFiles : '')}>
         <h2 className={styles.postTitle}>
           <Link className={styles.postLink} to={to} state={state} onClick={onOpen}>

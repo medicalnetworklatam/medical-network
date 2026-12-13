@@ -28,6 +28,8 @@ interface NewsPost {
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
+  /** Pinned to the top of the list (migration 11): "Fijada" */
+  pinned: boolean
   /** Its photos, PDFs and videos (only those the reader may see: the
       database decides) */
   news_attachments: Attachment[]
@@ -110,7 +112,7 @@ export default function NovedadPost() {
         const now = new Date()
         const { data, error } = await client
           .from('news_posts')
-          .select('id, title, body, published, published_at, state, news_attachments(' + ATTACHMENT_COLUMNS + ')')
+          .select('id, title, body, published, published_at, state, pinned, news_attachments(' + ATTACHMENT_COLUMNS + ')')
           .eq('id', postId)
           .eq('published', true)
           .lte('published_at', now.toISOString())
@@ -243,7 +245,7 @@ function FullPost({ post, readerState, links }: {
   const files = useMemo(() => sortAttachments(post.news_attachments ?? []), [post.news_attachments])
   return (
     <article className={styles.post}>
-      <NewsMeta publishedAt={post.published_at} state={post.state} readerState={readerState} />
+      <NewsMeta publishedAt={post.published_at} state={post.state} readerState={readerState} pinned={post.pinned === true} />
       <div className={styles.postBody}>
         {/* Line breaks kept by CSS */}
         <h1 className={styles.postTitle}>{post.title}</h1>

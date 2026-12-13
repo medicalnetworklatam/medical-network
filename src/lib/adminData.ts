@@ -80,8 +80,10 @@ export interface NewsPost {
   published_at: string
   published: boolean
   paid_only: boolean
+  /** Pinned to the top of Novedades (migration 11) */
+  pinned: boolean
 }
-export const NEWS_COLUMNS = 'id, title, body, state, published_at, published, paid_only'
+export const NEWS_COLUMNS = 'id, title, body, state, published_at, published, paid_only, pinned'
 
 /* ---------- States ---------- */
 
@@ -267,16 +269,19 @@ export function summarise(
 
 export type NewsStatus = 'draft' | 'scheduled' | 'published'
 
-/** "Borrador" (not published), "Programada" (published, but its date is
-    still in the future) or "Publicada". Same rule as the database uses to
-    decide what clients see: published and published_at <= now. */
+/** "Oculta" (not published: hidden with "Ocultar", or left hidden when a
+    file failed on the new-post screen; there are no drafts since 13 Dec
+    2026, so 'draft' only names it in the code), "Programada" (published,
+    but its date is still in the future) or "Publicada". Same rule as the
+    database uses to decide what clients see: published and
+    published_at <= now. */
 export function newsStatus(post: Pick<NewsPost, 'published' | 'published_at'>, nowMs: number): NewsStatus {
   if (!post.published) return 'draft'
   return Date.parse(post.published_at) > nowMs ? 'scheduled' : 'published'
 }
 
 export const NEWS_STATUS_LABEL: Record<NewsStatus, string> = {
-  draft: 'Borrador',
+  draft: 'Oculta',
   scheduled: 'Programada',
   published: 'Publicada',
 }

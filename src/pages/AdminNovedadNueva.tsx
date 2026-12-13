@@ -1,25 +1,31 @@
 import { useNavigate } from 'react-router'
 import AdminLayout from './AdminLayout.tsx'
-import AdminNewsForm from './AdminNewsForm.tsx'
+import AdminNewsComposer from './AdminNewsComposer.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
-import styles from './Admin.module.css'
 
-/** /admin/novedades/nueva: the form for a new post. Once saved, its "Fotos y
-    PDF" page opens (photos and PDF need the post's id). */
+/** What the post's page is told after the new-post screen (AdminNovedad.tsx
+    shows it once) */
+export interface PublishedNotice {
+  published: true
+  /** null = visible now; otherwise the scheduled moment */
+  scheduledAt: string | null
+}
+
+/** /admin/novedades/nueva: the new-post screen, in one step (DECISIONS.md,
+    13 Dec 2026, late night: "Publishing in one step"). Once the post is
+    visible or scheduled, its page opens. */
 export default function AdminNovedadNueva() {
   usePageTitle('Nueva novedad · Administración · Medical Network')
   const navigate = useNavigate()
 
   return (
     <AdminLayout title="Nueva novedad" compact back={{ to: '/admin/novedades', label: 'Novedades' }}>
-      <AdminNewsForm
-        editing={null}
-        onSaved={(post) => navigate('/admin/novedades/' + post.id + '/archivos', { state: { created: true } })}
+      <AdminNewsComposer
+        onPublished={(postId, scheduledAt) => {
+          const notice: PublishedNotice = { published: true, scheduledAt }
+          navigate('/admin/novedades/' + postId, { state: notice })
+        }}
       />
-      <p className={styles.message}>
-        Las fotos y los PDF se añaden después de guardar. Para que los clientes vean la novedad completa
-        desde el principio, guárdala sin marcar «Publicada», añade los archivos y luego márcala.
-      </p>
     </AdminLayout>
   )
 }

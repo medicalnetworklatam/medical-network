@@ -1,5 +1,5 @@
 -- =============================================================================
--- RLS check: proves the access rules from migrations 1 to 10 work.
+-- RLS check: proves the access rules from migrations 1 to 11 work.
 -- =============================================================================
 -- Paste this whole file into Supabase's SQL Editor and press "Run".
 -- Run it after every migration, and again after any change to policies or
@@ -26,6 +26,8 @@
 --      for the test clients. To make some client-layer changes and one
 --      "seen" date older, it switches off their date trigger for a moment
 --      (only for the test users' own rows; it is on again straight away).
+--      For migration 11 the admin adds four pinned test posts (Bayern
+--      paid-only, Thüringen, a hidden one and a scheduled one).
 --   3. Pretends to be each of them in turn, the same way the website would be
 --      after a login, and checks what they can and can't see or change.
 --   4. Deletes everything it created.
@@ -131,6 +133,12 @@ declare
   -- migration 10: two more test steps on B's checklist (Bayern, rls-test-route)
   item_dot       uuid;   -- block 3: B's "aplica" without a note
   item_reason    uuid;   -- block 4: B's row with only a reason (doesn't count)
+  -- migration 11: pinned test posts, added by the admin
+  n_pin_by       uuid;   -- pinned, for Bayern, published, paid_only
+  n_pin_th       uuid;   -- pinned, for Thüringen, published, free for everyone
+  n_pin_hidden   uuid;   -- pinned, for Bayern, NOT published
+  n_pin_future   uuid;   -- pinned, for Bayern, published, but its date is tomorrow
+  pinned_news    uuid[]; -- the four above
   -- the 16 state codes (the same list as public.state_code in migration 1)
   states  text[] := array['bw', 'by', 'be', 'bb', 'hb', 'hh', 'he', 'mv',
                           'ni', 'nw', 'rp', 'sl', 'sn', 'st', 'sh', 'th'];
@@ -3812,6 +3820,142 @@ begin
   if rc <> 1 then raise exception 'FAIL: admin could not delete client B''s CV'; end if;
   select count(*) into cnt from public.cv_submissions where user_id in (b, cg);
   if cnt <> 1 then raise exception 'FAIL: after deleting, admin reads % test CV rows instead of 1', cnt; end if;
+  ok := ok + 1;
+
+  -- ===========================================================================
+  -- Migration 11: a pinned post (news_posts.pinned)
+  -- ===========================================================================
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- CHECK: the column exists, is false for every post that doesn't say
+  -- otherwise (the test posts above never set it), and can't be empty
+  select count(*) into cnt from public.news_posts where id = any (all_news) and pinned is distinct from false;
+  if cnt <> 0 then raise exception 'FAIL: % test news posts are pinned without anyone pinning them', cnt; end if;
+  select count(*) into cnt from information_schema.columns
+   where table_schema = 'public' and table_name = 'news_posts' and column_name = 'pinned'
+     and data_type = 'boolean' and is_nullable = 'NO' and column_default = 'false';
+  if cnt <> 1 then raise exception 'FAIL: news_posts.pinned is not a boolean, not null, false by default'; end if;
+  ok := ok + 1;
+
+  -- CHECK: the website may send pinned when it adds or changes a post (the
+  -- RLS rules keep that to admins); logged-out visitors may not
+  if not (has_column_privilege('authenticated', 'public.news_posts', 'pinned', 'INSERT')
+      and has_column_privilege('authenticated', 'public.news_posts', 'pinned', 'UPDATE')) then
+    raise exception 'FAIL: the website may not send news_posts.pinned';
+  end if;
+  if has_column_privilege('anon', 'public.news_posts', 'pinned', 'SELECT')
+  or has_column_privilege('anon', 'public.news_posts', 'pinned', 'INSERT')
+  or has_column_privilege('anon', 'public.news_posts', 'pinned', 'UPDATE') then
+    raise exception 'FAIL: logged-out visitors have rights on news_posts.pinned';
+  end if;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 11, as the ADMIN
+  -- ---------------------------------------------------------------------------
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: the admin adds pinned posts, as the new-post screen does (saved
+  -- hidden first, then made visible), and pins one afterwards
+  insert into public.news_posts (title, body, state, published, published_at, paid_only, pinned)
+    values ('[rls-test] fijada Bayern', '', 'by', false, now(), true, true) returning id into n_pin_by;
+  update public.news_posts set published = true where id = n_pin_by;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not make a pinned post visible'; end if;
+  insert into public.news_posts (title, state, published, paid_only, pinned)
+    values ('[rls-test] fijada Thüringen', 'th', true, false, true) returning id into n_pin_th;
+  insert into public.news_posts (title, state, published, paid_only, pinned)
+    values ('[rls-test] fijada oculta', 'by', false, false, true) returning id into n_pin_hidden;
+  insert into public.news_posts (title, state, published, paid_only, published_at)
+    values ('[rls-test] fijada programada', 'by', true, false, now() + interval '1 day') returning id into n_pin_future;
+  update public.news_posts set pinned = true where id = n_pin_future;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not pin a news post'; end if;
+  pinned_news := array[n_pin_by, n_pin_th, n_pin_hidden, n_pin_future];
+  select count(*) into cnt from public.news_posts where id = any (pinned_news) and pinned;
+  if cnt <> 4 then raise exception 'FAIL: admin sees % pinned test posts instead of 4', cnt; end if;
+  ok := ok + 1;
+
+  -- CHECK: the admin unpins and pins again
+  update public.news_posts set pinned = false where id = n_pin_th;
+  get diagnostics rc = row_count;
+  if rc <> 1 then raise exception 'FAIL: admin could not unpin a news post'; end if;
+  update public.news_posts set pinned = true where id = n_pin_th;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 11, as CLIENT B (paid, Bayern)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: pinning changes no rule: B sees only the pinned Bayern post, not
+  -- the pinned post of another state, the hidden one or the scheduled one
+  select count(*), min(id::text) into cnt, txt from public.news_posts where id = any (pinned_news);
+  if cnt <> 1 or txt <> n_pin_by::text then
+    raise exception 'FAIL: client B sees % pinned test posts instead of only the Bayern one', cnt;
+  end if;
+  select count(*) into cnt from public.news_posts where id in (n_pin_th, n_pin_hidden, n_pin_future);
+  if cnt <> 0 then raise exception 'FAIL: client B sees a pinned post of another state, a hidden one or a scheduled one'; end if;
+  ok := ok + 1;
+
+  -- CHECK: B can't pin or unpin a post (also one B can see), and can't
+  -- add a pinned post
+  update public.news_posts set pinned = true where id in (n_free, n_all);
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B pinned a news post'; end if;
+  update public.news_posts set pinned = false where id = n_pin_by;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: client B unpinned a news post'; end if;
+  begin
+    insert into public.news_posts (title, state, published, pinned) values ('[rls-test] de B', 'by', true, true);
+    raise exception 'FAIL: client B added a pinned news post';
+  exception when insufficient_privilege then null;
+  end;
+  ok := ok + 1;
+
+  -- ---------------------------------------------------------------------------
+  -- Migration 11, as CLIENT A (FREE, Bayern) and CLIENT F (paid, Thüringen)
+  -- ---------------------------------------------------------------------------
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: a pinned paid-only post stays hidden from a free client
+  select count(*) into cnt from public.news_posts where id = any (pinned_news);
+  if cnt <> 0 then raise exception 'FAIL: free client A sees % pinned test posts instead of 0', cnt; end if;
+  update public.news_posts set pinned = true where id = n_free;
+  get diagnostics rc = row_count;
+  if rc <> 0 then raise exception 'FAIL: free client A pinned a news post'; end if;
+  ok := ok + 1;
+
+  reset role;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', cf, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- CHECK: F sees only Thüringen's pinned post, never Bayern's
+  select count(*), min(id::text) into cnt, txt from public.news_posts where id = any (pinned_news);
+  if cnt <> 1 or txt <> n_pin_th::text then
+    raise exception 'FAIL: client F (Thüringen) sees % pinned test posts instead of only the Thüringen one', cnt;
+  end if;
+  ok := ok + 1;
+
+  -- CHECK: a logged-out visitor can't read or pin any post
+  reset role;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+  begin
+    update public.news_posts set pinned = true where id = n_free;
+    raise exception 'FAIL: a logged-out visitor pinned a news post';
+  exception when insufficient_privilege then null;
+  end;
   ok := ok + 1;
 
   -- ---------------------------------------------------------------------------
