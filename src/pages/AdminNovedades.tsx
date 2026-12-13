@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import AdminLayout, { BigLinks } from './AdminLayout.tsx'
 import { STATUS_CLASS } from './adminNewsStatus.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import { formatBerlinDateTime } from '../lib/berlinTime.ts'
 import { loadNews, NEWS_STATUS_LABEL, newsStatus, stateName, type NewsPost } from '../lib/adminData.ts'
+import { DELETED_NOTICE, FILES_LEFT_NOTICE, type DeletedNotice } from '../lib/deleteNews.ts'
 import styles from './Admin.module.css'
 
 type ListResult =
@@ -18,9 +19,14 @@ type ListResult =
     overview. A post left hidden by the new-post screen (a file failed)
     shows as "Oculta", so an admin can open it and finish it. Pinned posts
     say "Fijada". A post's title opens its screen (/admin/novedades/<id>).
-    Posts are never deleted; hide them instead. */
+    A post is deleted on its own screen ("Eliminar novedad"), never here;
+    afterwards it lands here with "Novedad eliminada." */
 export default function AdminNovedades() {
   usePageTitle('Novedades · Administración · Medical Network')
+  /* Set by a post's screen after "Eliminar novedad" (AdminNovedad.tsx) */
+  const location = useLocation()
+  const deleted = (location.state as Partial<DeletedNotice> | null)?.deleted === true
+    ? location.state as DeletedNotice : null
 
   const [posts, setPosts] = useState<NewsPost[] | null>(null)  // null = not loaded yet
   const [attempt, setAttempt] = useState(0)
@@ -56,6 +62,14 @@ export default function AdminNovedades() {
   return (
     <AdminLayout title="Novedades" back={{ to: '/admin', label: 'Administración' }}>
       <BigLinks label="Publicar" low items={[{ to: '/admin/novedades/nueva', title: 'Nueva novedad' }]} />
+
+      {/* After "Eliminar novedad" on a post's screen: a ruled notice */}
+      {deleted && (
+        <div className={styles.message} role="status">
+          <p>{DELETED_NOTICE}</p>
+          {deleted.filesLeft && <p className={styles.hint}>{FILES_LEFT_NOTICE}</p>}
+        </div>
+      )}
 
       <section className={styles.list} aria-labelledby="news-list-heading" aria-busy={listLoading}>
         <div className={styles.listHead}>
