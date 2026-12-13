@@ -3,9 +3,12 @@ import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage, NOT_ALLOWED } from '../lib/dataErrors.ts'
 import { formatBerlinDateTime } from '../lib/berlinTime.ts'
 import {
-  checkPdf, documentName, documentPath, sortDocuments, storageErrorMessage,
+  checkPdf, documentName, documentPath, documentRemovals, sortDocuments, storageErrorMessage,
   ACCEPT, BUCKET, DOCUMENT_COLUMNS, PDF_TYPE, type ClientDocument,
 } from '../lib/clientFiles.ts'
+import { NO_PREVIEW } from '../lib/filePreview.ts'
+import { createDocumentPreview, previewLinks, removeQuietly, uploadDocumentPreview } from '../lib/previewUpload.ts'
+import FileThumb from './FileThumb.tsx'
 import styles from './Admin.module.css'
 
 /** Spanish message when the database refuses a client_documents row */
@@ -17,21 +20,29 @@ function rowErrorMessage(error: unknown): string {
 }
 
 /** What the section is doing right now (everything else waits) */
-type Busy = null | 'upload' | 'remove'
+type Busy = null | 'upload' | 'remove' | 'preview'
 
 /** After a change, which element gets the keyboard focus back */
-type FocusTarget = { id: string; button: 'remove' } | { heading: true }
+type FocusTarget = { id: string; button: 'remove' | 'preview' } | { heading: true }
 
 /** "Documentos" on a client's admin screen (DECISIONS.md, 21 Nov 2026,
     night): the PDFs the team uploads for this client, who sees them in
     "Mis documentos" (/documentos). Saved at once, one at a time:
     - add ("Subir PDF"): the browser checks the file first (PDF type, starts
       with "%PDF-", at most 10 MB; clientFiles.ts). Then the file is
-      uploaded to "<client id>/<random uuid>.pdf" and its client_documents
-      row is added. If the row can't be saved, the file is removed again.
+      uploaded to "<client id>/<random uuid>.pdf", then its first page's
+      preview (migration 12, "<client id>/<random uuid>.jpg"; if it can't
+      be made, the PDF is saved anyway and the page says so quietly), and
+      its client_documents row is added. If the row can't be saved, the
+      file and its preview are removed again.
+    - "Crear vista previa" (documents uploaded earlier): downloads the PDF
+      into the browser, makes the picture the same way, uploads it and
+      saves it in the row (once; never changed later).
     - delete ("Eliminar"): asks inside the page first, then deletes the row,
-      then the file. If only the file can't be deleted, the client still
-      can't see it (it has no row).
+      then the file and its preview. If only the files can't be deleted,
+      the client still can't see them (they have no row).
+    Each document shows its first page (a signed link, valid 1 hour, made
+    in one request for the whole list), or "PDF" on a dark square.
     Only admins may do either: the database decides (migration 8). File
     names are plain text; a name over 200 characters is shortened, keeping
     ".pdf". */
@@ -50,6 +61,10 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
   const [status, setStatus] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  /** The document whose preview is being made ("Creando…") */
+  const [creatingId, setCreatingId] = useState<string | null>(null)
+  /** Signed links of the previews, by path (missing: no picture) */
+  const [links, setLinks] = useState<Record<string, string>>({})
   /* Set together with a state change; used once the page shows it */
   const focusTarget = useRef<FocusTarget | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
@@ -87,6 +102,18 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
     return () => { cancelled = true }
   }, [clientId, attempt])
 
+  /* ---------- Signed links for the previews not shown yet ---------- */
+  useEffect(() => {
+    if (!supabase || !items) return
+    const missing = items.flatMap((d) => (d.thumb_path && !links[d.thumb_path] ? [d.thumb_path] : []))
+    if (missing.length === 0) return
+    let cancelled = false
+    void previewLinks(supabase, BUCKET, missing).then((found) => {
+      if (!cancelled && Object.keys(found).length > 0) setLinks((old) => ({ ...old, ...found }))
+    })
+    return () => { cancelled = true }
+  }, [items, links])
+
   /* ---------- Give the focus back after a change ---------- */
   /* (Buttons are disabled while saving, which takes the focus away from
      them; once the change is on screen, it goes back where it was.) */
@@ -98,9 +125,11 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
       headingRef.current?.focus()
       return
     }
-    sectionRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-file="${target.id}"] [data-button="${target.button}"]`)
-      ?.focus()
+    // "Crear vista previa" is gone once it worked: then "Eliminar"
+    const item = sectionRef.current?.querySelector(`[data-file="${target.id}"]`)
+    const button = item?.querySelector<HTMLButtonElement>(`[data-button="${target.button}"]`)
+      ?? item?.querySelector<HTMLButtonElement>('[data-button="remove"]')
+    button?.focus()
   }, [busy, items, confirmId])
 
   const waiting = busy !== null || disabled || !supabase
@@ -149,12 +178,17 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
       })
       if (upload.error) { fail(storageErrorMessage(upload.error)); return }
 
-      const row = { user_id: clientId, path, file_name: documentName(file.name) }
+      // The first page's preview (null when it can't be made: the PDF is
+      // saved anyway)
+      const thumb = await uploadDocumentPreview(db, clientId, file)
+
+      const row = { user_id: clientId, path, file_name: documentName(file.name), thumb_path: thumb }
       const { data, error } = await db
         .from('client_documents').insert(row).select(DOCUMENT_COLUMNS).maybeSingle<ClientDocument>()
       if (error || !data) {
-        // No row: remove the file again, so no file is left without one
-        await db.storage.from(BUCKET).remove([path]).catch(() => undefined)
+        // No row: remove the file (and its preview) again, so no file is
+        // left without one
+        await removeQuietly(db, BUCKET, documentRemovals({ path, thumb_path: thumb }))
         fail(error ? rowErrorMessage(error) : 'No se guardó el documento. Inténtalo de nuevo.')
         return
       }
@@ -162,7 +196,7 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
       setItems((list) => sortDocuments([...(list ?? []), data]))
       setFile(null)
       if (fileRef.current) fileRef.current.value = ''
-      setStatus('PDF subido: ' + data.file_name)
+      setStatus('PDF subido: ' + data.file_name + (data.thumb_path ? '' : '. ' + NO_PREVIEW))
     } catch (err) {
       fail(storageErrorMessage(err))
     } finally {
@@ -189,9 +223,11 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
         setConfirmId(null)
         focusTarget.current = { heading: true }
       }
-      const removed = await db.storage.from(BUCKET).remove([item.path]).catch(() => null)
+      // The PDF and its preview, in one request
+      const paths = documentRemovals(item)
+      const removed = await db.storage.from(BUCKET).remove(paths).catch(() => null)
       if (!mounted.current) return
-      setStatus(removed && !removed.error && removed.data?.length === 1
+      setStatus(removed && !removed.error && removed.data?.length === paths.length
         ? 'Eliminado: ' + item.file_name
         : 'Eliminado de la lista del cliente: ' + item.file_name + '. El archivo no se pudo borrar del ' +
           'almacenamiento, pero el cliente ya no lo ve.')
@@ -199,6 +235,29 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
       fail(rowErrorMessage(err))
     } finally {
       if (mounted.current) setBusy(null)
+    }
+  }
+
+  /* ---------- "Crear vista previa" for a document uploaded earlier ---------- */
+  async function makePreviewFor(item: ClientDocument) {
+    if (waiting || !supabase) return
+    setBusy('preview')
+    setCreatingId(item.id)
+    setError('')
+    setStatus('Creando la vista previa de «' + item.file_name + '»…')
+    focusTarget.current = { id: item.id, button: 'preview' }
+    try {
+      const updated = await createDocumentPreview(supabase, item)
+      if (!mounted.current) return
+      if (updated) {
+        setItems((list) => (list ?? []).map((d) => (d.id === updated.id ? updated : d)))
+        setStatus('Vista previa creada: ' + item.file_name)
+      } else {
+        // Quietly: the document still works, it just keeps its "PDF" tile
+        setStatus('«' + item.file_name + '»: ' + NO_PREVIEW)
+      }
+    } finally {
+      if (mounted.current) { setBusy(null); setCreatingId(null) }
     }
   }
 
@@ -283,6 +342,7 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
           <ul className={styles.fileList}>
             {items.map((item) => (
               <li key={item.id} className={styles.fileItem} data-file={item.id}>
+                <FileThumb kind="pdf" url={item.thumb_path ? links[item.thumb_path] : undefined} word="PDF" />
                 {/* Plain text only (never HTML) */}
                 <p className={styles.fileInfo}>
                   <span className={styles.fileName}>{item.file_name}</span>
@@ -308,6 +368,15 @@ export default function AdminDocumentos({ clientId, isFree, disabled }: {
                   </div>
                 ) : (
                   <div className={styles.fileBtns}>
+                    {!item.thumb_path && (
+                      <button
+                        type="button" className={styles.smallBtn} data-button="preview"
+                        onClick={() => void makePreviewFor(item)} disabled={waiting}
+                        aria-label={'Crear vista previa: ' + item.file_name}
+                      >
+                        {creatingId === item.id ? 'Creando…' : 'Crear vista previa'}
+                      </button>
+                    )}
                     <button
                       type="button" className={styles.smallBtn} data-button="remove"
                       onClick={() => ask(item)} disabled={waiting}

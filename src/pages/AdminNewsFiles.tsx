@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage, NOT_ALLOWED } from '../lib/dataErrors.ts'
 import {
-  altText, bucketOf, fileTypeError, fileTypeOf, filePath, moveItem, nextSortOrder, orderChanges, prepareFile,
-  shortName, sortAttachments, storageErrorMessage, storagePaths, thumbPath,
+  altText, bucketOf, fileTypeError, fileTypeOf, filePath, moveItem, needsPreview, nextSortOrder, orderChanges,
+  prepareFile, shortName, sortAttachments, storageErrorMessage, storageRemovals, thumbPath,
   ACCEPT, ATTACHMENT_COLUMNS, BUCKET, MAX_FILES, MAX_NAME, MAX_VIDEO_BYTES, VIDEO_TOO_BIG, type Attachment, type FileKind,
 } from '../lib/newsFiles.ts'
+import { NO_PREVIEW } from '../lib/filePreview.ts'
+import { createNewsPreview, previewLinks, uploadNewsPreview } from '../lib/previewUpload.ts'
+import FileThumb from './FileThumb.tsx'
 import styles from './Admin.module.css'
 
 /** Spanish message when the database refuses an attachment row */
@@ -17,10 +20,10 @@ function rowErrorMessage(error: unknown): string {
 }
 
 /** What the section is doing right now (everything else waits) */
-type Busy = null | 'upload' | 'order' | 'remove'
+type Busy = null | 'upload' | 'order' | 'remove' | 'preview'
 
 /** After a change, which button gets the keyboard focus back */
-type FocusTarget = { id: string; button: 'up' | 'down' | 'remove' } | { heading: true }
+type FocusTarget = { id: string; button: 'up' | 'down' | 'remove' | 'preview' } | { heading: true }
 
 /** The Spanish word for a file's kind, in the list */
 const KIND_TAG: Record<FileKind, string> = { image: 'Foto', pdf: 'PDF', video: 'Vídeo' }
@@ -46,11 +49,19 @@ function chosenFileError(file: File): string {
       copy, row. If the small copy can't be uploaded, the photo is removed
       again; if the row can't be saved, both files are removed again. A
       video is checked against the 50 MB limit as soon as it is chosen,
-      then uploaded as it is, then its row is added.
+      then uploaded as it is, then its row is added. A PDF or a video also
+      gets a preview (migration 12: the first page, or a frame about 1
+      second in), uploaded to news-files before the row; if it can't be
+      made, the file is saved anyway and the page says so quietly.
+    - "Crear vista previa" (files without a preview, uploaded earlier):
+      downloads the file into the browser, makes its picture the same way,
+      uploads it and saves it in the row (once; never changed later).
     - order: "Arriba" / "Abajo" swap two files
-    - remove: asks first, then deletes the row, then the file (and a
-      photo's small copy). If only the files can't be deleted, clients
-      still can't see them (they have no row).
+    - remove: asks first, then deletes the row, then the file (and its
+      small copy or preview, always in news-files). If only the files
+      can't be deleted, clients still can't see them (they have no row).
+    Each file shows its picture (a signed link, valid 1 hour, made in one
+    request for the whole list), or its kind on a dark square.
     At most 10 files per post, videos included. Names and descriptions are
     plain text; the uploaded file's own name is never part of the path. */
 export default function AdminNewsFiles({ postId, postTitle, disabled }: {
@@ -68,6 +79,10 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
   const [file, setFile] = useState<File | null>(null)
   const [description, setDescription] = useState('')
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  /** The file whose preview is being made ("Creando…") */
+  const [creatingId, setCreatingId] = useState<string | null>(null)
+  /** Signed links of the previews, by path (missing: no picture) */
+  const [links, setLinks] = useState<Record<string, string>>({})
   /* Set together with a state change; used once the page shows it */
   const focusTarget = useRef<FocusTarget | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
@@ -102,6 +117,18 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
     void load()
     return () => { cancelled = true }
   }, [postId, attempt])
+
+  /* ---------- Signed links for the previews not shown yet ---------- */
+  useEffect(() => {
+    if (!supabase || !items) return
+    const missing = items.flatMap((a) => (a.thumb_path && !links[a.thumb_path] ? [a.thumb_path] : []))
+    if (missing.length === 0) return
+    let cancelled = false
+    void previewLinks(supabase, BUCKET, missing).then((found) => {
+      if (!cancelled && Object.keys(found).length > 0) setLinks((old) => ({ ...old, ...found }))
+    })
+    return () => { cancelled = true }
+  }, [items, links])
 
   /* ---------- Give the focus back after a change ---------- */
   /* (Buttons are disabled while saving, which takes the focus away from
@@ -190,8 +217,12 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
           fail(storageErrorMessage(small.error))
           return
         }
+      } else {
+        // A PDF's or a video's preview (null when it can't be made: the
+        // file is saved anyway)
+        thumb = await uploadNewsPreview(db, postId, ready.kind, ready.blob)
       }
-      const uploaded = thumb ? [path, thumb] : [path]
+      const uploaded = storageRemovals({ kind: ready.kind, path, thumb_path: thumb })
 
       const row = {
         post_id: postId,
@@ -206,9 +237,9 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       const { data, error } = await db
         .from('news_attachments').insert(row).select(ATTACHMENT_COLUMNS).maybeSingle<Attachment>()
       if (error || !data) {
-        // No row: remove the file (and the small copy) again, so no file is
-        // left without one
-        await db.storage.from(bucket).remove(uploaded).catch(() => undefined)
+        // No row: remove the file (and the small copy or preview) again, so
+        // no file is left without one
+        for (const part of uploaded) await db.storage.from(part.bucket).remove(part.paths).catch(() => undefined)
         fail(error ? rowErrorMessage(error) : 'No se guardó el archivo. Inténtalo de nuevo.')
         return
       }
@@ -218,7 +249,7 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       setDescription('')
       if (fileRef.current) fileRef.current.value = ''
       setStatus((data.kind === 'pdf' ? 'PDF añadido: ' : data.kind === 'video' ? 'Vídeo añadido: ' : 'Foto añadida: ')
-        + data.file_name)
+        + data.file_name + (data.thumb_path ? '' : '. ' + NO_PREVIEW))
     } catch (err) {
       fail(storageErrorMessage(err, fileTypeOf(file)?.kind))
     } finally {
@@ -276,12 +307,15 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
         setConfirmId(null)
         setFocus({ heading: true })
       }
-      // The file, and a photo's small copy when it has one (a photo from
-      // before migration 6 has none: then only the photo's path)
-      const paths = storagePaths(item)
-      const removed = await db.storage.from(bucketOf(item.kind)).remove(paths).catch(() => null)
+      // The file, and its small copy or preview when it has one (always in
+      // news-files, also a video's)
+      let allRemoved = true
+      for (const part of storageRemovals(item)) {
+        const removed = await db.storage.from(part.bucket).remove(part.paths).catch(() => null)
+        if (!removed || removed.error || removed.data?.length !== part.paths.length) allRemoved = false
+      }
       if (!mounted.current) return
-      setStatus(removed && !removed.error && removed.data?.length === paths.length
+      setStatus(allRemoved
         ? 'Quitado: ' + item.file_name
         : 'Quitado de la novedad: ' + item.file_name + '. El archivo no se pudo borrar del almacenamiento, ' +
           'pero los clientes ya no lo ven.')
@@ -289,6 +323,29 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
       fail(rowErrorMessage(err))
     } finally {
       if (mounted.current) setBusy(null)
+    }
+  }
+
+  /* ---------- "Crear vista previa" for a file uploaded earlier ---------- */
+  async function makePreviewFor(item: Attachment) {
+    if (waiting || !supabase) return
+    setBusy('preview')
+    setCreatingId(item.id)
+    setError('')
+    setStatus('Creando la vista previa de «' + item.file_name + '»…')
+    setFocus({ id: item.id, button: 'preview' })  // gone once it worked: the next button gets the focus
+    try {
+      const updated = await createNewsPreview(supabase, item)
+      if (!mounted.current) return
+      if (updated) {
+        setItems((list) => (list ?? []).map((a) => (a.id === updated.id ? updated : a)))
+        setStatus('Vista previa creada: ' + item.file_name)
+      } else {
+        // Quietly: the file still works, it just keeps its word tile
+        setStatus('«' + item.file_name + '»: ' + NO_PREVIEW)
+      }
+    } finally {
+      if (mounted.current) { setBusy(null); setCreatingId(null) }
     }
   }
 
@@ -396,6 +453,10 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
           <ol className={styles.fileList}>
             {items.map((item, i) => (
               <li key={item.id} className={styles.fileItem} data-file={item.id}>
+                <FileThumb
+                  kind={item.kind} url={item.thumb_path ? links[item.thumb_path] : undefined}
+                  word={KIND_TAG[item.kind]}
+                />
                 {/* Plain text only (never HTML) */}
                 <p className={styles.fileInfo}>
                   <span className={styles.tag}>{KIND_TAG[item.kind]}</span>{' '}
@@ -440,6 +501,15 @@ export default function AdminNewsFiles({ postId, postTitle, disabled }: {
                     >
                       <span aria-hidden="true">↓{'\u00a0'}</span>Abajo
                     </button>
+                    {needsPreview(item) && (
+                      <button
+                        type="button" className={styles.smallBtn} data-button="preview"
+                        onClick={() => void makePreviewFor(item)} disabled={waiting}
+                        aria-label={'Crear vista previa: ' + item.file_name}
+                      >
+                        {creatingId === item.id ? 'Creando…' : 'Crear vista previa'}
+                      </button>
+                    )}
                     <button
                       type="button" className={styles.smallBtn} data-button="remove"
                       onClick={() => ask(item)} disabled={waiting}

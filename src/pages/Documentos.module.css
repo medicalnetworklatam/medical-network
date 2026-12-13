@@ -88,6 +88,20 @@ a.card:focus-visible {
   letter-spacing: .04em;
   line-height: 1;
 }
+/* With a preview (migration 12): the document's first page fills the
+   tile, cropped from the top so its heading shows, above a ruled line */
+.tile.has-page {
+  overflow: hidden;
+  border-bottom: 1px solid var(--rule);
+  background: var(--ink);
+}
+.page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
 
 .info {
   display: flex;

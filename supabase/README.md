@@ -17,7 +17,8 @@ and Claude Code never connects to Supabase.
 | `migrations/20261130120000_news_videos_comments.sql` | **Migration 9.** Videos in Novedades posts (kind `video` in `news_attachments` and the private storage bucket `news-videos`, MP4 and MOV, 50 MB) and comments under Novedades posts (the table `news_comments`), with their rules. Comments count towards the posting speed limit. Run it **once**, after migration 8. |
 | `migrations/20261130130000_expediente_seen_cv_submissions.sql` | **Migration 10.** The blue dot on "Mi expediente" (the table `expediente_seen` and the function `expediente_news()`, which takes no arguments) and the CV text a client sends to the MNL team (the table `cv_submissions`, with the form's data), with their rules. Run it **once**, after migration 9. |
 | `migrations/20261213120000_news_pinned.sql` | **Migration 11.** A pinned post in Novedades: the column `news_posts.pinned` (false by default), which only admins can set. It changes only the order of Novedades, never who sees a post. Run it **once**, after migration 10. |
-| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 14). Never edit these by hand. |
+| `migrations/20261213180000_file_previews.sql` | **Migration 12.** Real previews of files: a small picture (first page or video frame) for PDFs and videos in Novedades (`news_attachments.thumb_path`) and for Mis documentos (`client_documents.thumb_path`, in the bucket `client-files`, which now also takes JPEG). A preview is readable exactly when its file is, and is set once, never changed. Run it **once**, after migration 11. |
+| `content/` | **Checklist templates as SQL.** One file per Bundesland + route (e.g. `content/bw-medico_drittstaat.sql`), made by `npm run checklist-sql` from the owner's JSON in `content/checklists/`. Safe to run again (see section 15). Never edit these by hand. |
 | `tests/rls_check.sql` | **The RLS test.** Proves that clients can't see or change each other's data and that admins can do their job. Run it as often as you like. |
 | `templates/` | **Login emails and settings.** The Spanish invite and reset-password emails, plus the guide (`templates/README.md`) to the URL, password and email settings that logins need. |
 
@@ -83,7 +84,7 @@ run it again.
 "Unrestricted". `profiles` has the columns `first_name` and `last_names`
 and no `full_name`.
 
-Then **run the RLS test again** (section 13). It should still end with
+Then **run the RLS test again** (section 14). It should still end with
 `ALL RLS TESTS PASSED`.
 
 ## 3. Apply migration 3 (once)
@@ -95,7 +96,7 @@ Migration 3 makes these changes:
   can read. Admins still read every item.
 - **`is_admin`:** it can no longer be changed through the website, by
   anyone, admins included. It changes only here in the SQL Editor, by user ID
-  (see section 12). Admins keep changing plan, state and route from the admin
+  (see section 13). Admins keep changing plan, state and route from the admin
   screens.
 - A new private helper, `my_route()`, gives the checklist rule the user's own
   route (like `my_state()` does for news).
@@ -113,7 +114,7 @@ Steps:
 unit). Send me the message. If it says something **"already exists"**,
 migration 3 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Before real clients use the checklist:** every paid client needs both a
@@ -193,7 +194,7 @@ The one result row must say `rls_was_on` = **true**, `left_behind` =
 **false** and `website_cannot_run_it` = **true**. If any of the three is
 different, send me the row.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 ## 5. Apply migration 5 (once)
@@ -228,7 +229,7 @@ Steps:
 unit, the storage part included). Send me the message. If it says something
 **"already exists"**, migration 5 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the bucket and the rules** with these three queries (each in a new
@@ -302,7 +303,7 @@ unit). Send me the message. If it says **"column "thumb_path" of relation
 "news_attachments" already exists"**, migration 6 was already applied.
 Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -336,7 +337,8 @@ select has_column_privilege('authenticated', 'public.news_attachments', 'thumb_p
        has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'UPDATE') as can_change;
 ```
 
-Expected: `can_add` = `true`, `can_change` = `false`.
+Expected: `can_add` = `true`, `can_change` = `false`. (After migration 12,
+`can_change` is `true`: an empty small copy may be filled in once.)
 
 ```sql
 -- 4. The read rule on stored files now knows the small copies
@@ -412,7 +414,7 @@ unit). Send me the message. If it says **"relation "checklist_templates"
 already exists"** or **"duplicate key value … routes_pkey"**, migration 7
 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -521,7 +523,7 @@ Steps:
 unit). Send me the message. If it says **"relation "client_documents"
 already exists"**, migration 8 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -561,7 +563,7 @@ select id, public, file_size_limit, allowed_mime_types
 ```
 
 Expected: one row, `client-files` | `false` | `10485760` |
-`{application/pdf}`.
+`{application/pdf}`. (After migration 12: `{application/pdf,image/jpeg}`.)
 
 ```sql
 -- 4. The three rules on stored files (no rule to change a file)
@@ -646,7 +648,7 @@ Steps:
 unit). Send me the message. If it says **"relation "news_comments" already
 exists"**, migration 9 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these five queries (each in a new query, or all
@@ -771,7 +773,7 @@ Steps:
 unit). Send me the message. If it says **"relation "expediente_seen"
 already exists"**, migration 10 was already applied. Don't run it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these four queries (each in a new query, or all
@@ -876,7 +878,7 @@ unit). Send me the message. If it says **"column "pinned" of relation
 "news_posts" already exists"**, migration 11 was already applied. Don't run
 it again.
 
-Then **run the RLS test** (section 13), with the newest `tests/rls_check.sql`
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
 from the repository. It should end with `ALL RLS TESTS PASSED`.
 
 **Check the change** with these two queries (each in a new query, or both
@@ -910,7 +912,113 @@ Expected: one row, `can_add` and `can_change` both
 `body, paid_only, pinned, published, published_at, state, title`, and
 `anon_rights` = `false`.
 
-## 12. Make yourself and your cousin admins
+## 12. Apply migration 12 (once)
+
+Migration 12 makes these changes (decision of 13 Dec 2026, late night,
+"Real previews of files", see DECISIONS.md). A **preview** is a small
+picture (about 480 px, JPEG) that the admin's browser makes when a file is
+uploaded: a photo's small copy (as since migration 6), a PDF's first page,
+or a frame of a video about 1 second in.
+- **Novedades (`news_attachments.thumb_path`):** until now only photos could
+  have a small copy. Now PDFs and videos can have a preview too. Same place
+  and name rule as in migration 6: `<post id>/<random uuid>.jpg` in the
+  bucket `news-files` (also for a video, whose own file stays in
+  `news-videos`). The read rule of migration 6 already lets a client read a
+  row's `thumb_path` exactly when they can read the row, so no storage rule
+  changes for news.
+- **Mis documentos (new column `client_documents.thumb_path`):** a
+  document's first page, at `<client id>/<random uuid>.jpg` in the bucket
+  `client-files`. No two documents share one, and it is never the PDF
+  itself.
+- **Set once:** a new trigger (code the database runs by itself when a row
+  changes) refuses any change to a `thumb_path` that is already set. An
+  empty one may be filled in once: that's the "Crear vista previa" button
+  for files uploaded before this migration. Only admins can add or change
+  these rows, so clients can't set a preview at all; logged-out visitors get
+  nothing.
+- **Storage (bucket `client-files`):** it now also takes JPEG pictures
+  (still private, still at most 10 MB). Admins may upload
+  `<client id>/<uuid>.jpg` there as well as `.pdf`. A client reads a picture
+  only when it is the `thumb_path` of a document row they can read (their
+  own, while on the paid plan); admins read all. Delete stays admins only.
+
+What it doesn't change: who sees a file. A preview is readable exactly when
+its file is, by the same people, and a picture without a row is invisible
+to clients.
+
+The site that is live before this migration keeps working with it, but the
+**new** site asks for `client_documents.thumb_path` (Mis documentos would
+stop loading without it), so apply the migration **before** merging the
+website change.
+
+Steps:
+1. SQL Editor → **New query**.
+2. Open `supabase/migrations/20261213180000_file_previews.sql` and copy
+   **all** of it ("Copy raw file" on GitHub).
+3. Paste it and click **Run**.
+4. You should see **"Success. No rows returned"**.
+
+**If you get an error:** nothing was changed (the whole file runs as one
+unit). Send me the message. If it says **"column "thumb_path" of relation
+"client_documents" already exists"**, migration 12 was already applied.
+Don't run it again.
+
+Then **run the RLS test** (section 14), with the newest `tests/rls_check.sql`
+from the repository. It should end with `ALL RLS TESTS PASSED`.
+
+**Check the change** with these four queries (each in a new query, or all
+four one after another):
+
+```sql
+-- 1. The rules on the two thumb_path columns
+select conrelid::regclass::text as table_name, conname
+  from pg_constraint
+ where conrelid in ('public.news_attachments'::regclass, 'public.client_documents'::regclass)
+   and conname like '%thumb_path%'
+ order by conname;
+```
+
+Expected, four rows: `client_documents` | `client_documents_thumb_path_format`,
+`client_documents` | `client_documents_thumb_path_key`, `news_attachments` |
+`news_attachments_thumb_path_format` and `news_attachments` |
+`news_attachments_thumb_path_key`.
+
+```sql
+-- 2. "Set once": the two triggers
+select tgname
+  from pg_trigger
+ where tgname in ('keep_news_attachment_thumb_path', 'keep_client_document_thumb_path')
+ order by tgname;
+```
+
+Expected, two rows: `keep_client_document_thumb_path` and
+`keep_news_attachment_thumb_path`.
+
+```sql
+-- 3. What the website may send
+select has_column_privilege('authenticated', 'public.news_attachments', 'thumb_path', 'UPDATE') as news_can_add_later,
+       has_column_privilege('authenticated', 'public.client_documents', 'thumb_path', 'INSERT') as docs_can_add,
+       has_column_privilege('authenticated', 'public.client_documents', 'thumb_path', 'UPDATE') as docs_can_add_later,
+       has_column_privilege('authenticated', 'public.client_documents', 'path', 'UPDATE') as docs_can_change_file,
+       has_any_column_privilege('anon', 'public.client_documents', 'SELECT, INSERT, UPDATE') as anon_rights;
+```
+
+Expected: one row, `true` | `true` | `true` | `false` | `false`.
+
+```sql
+-- 4. The bucket client-files and its rules
+select (select allowed_mime_types from storage.buckets where id = 'client-files') as types,
+       (select qual like '%thumb_path%' from pg_policies
+         where schemaname = 'storage' and tablename = 'objects'
+           and policyname = 'client-files: read own documents, admins read all') as reads_previews,
+       (select with_check like '%(pdf|jpg)%' from pg_policies
+         where schemaname = 'storage' and tablename = 'objects'
+           and policyname = 'client-files: admins upload') as uploads_previews;
+```
+
+Expected: one row, `{application/pdf,image/jpeg}` | `true` | `true`.
+
+## 13. Make yourself and your cousin admins
 
 Accounts are only created by admins, through **Invite user**. Public sign-ups
 are disabled in Supabase (**Authentication** settings, "Allow new users to
@@ -951,7 +1059,7 @@ admin. `plan`, `route` and the state can be changed by an admin in the admin
 screens, or by you here in the SQL Editor. A client can never change
 `plan`, `route` or `is_admin`, not even on their own profile.
 
-## 13. Run the RLS test
+## 14. Run the RLS test
 
 1. SQL Editor → **New query**. Paste **all** of `tests/rls_check.sql`, then
    click **Run**.
@@ -976,7 +1084,9 @@ screens, or by you here in the SQL Editor. A client can never change
   to the `client-files` bucket, in test clients' folders, and (migration 9) a few test videos to the `news-videos` bucket and test comments, with client H in Baden-Württemberg (only their storage rows, no real content). For migration 10 it adds two test
   steps on client B's checklist, "seen" rows and sent CVs for the test clients. For migration 11 the test admin adds four pinned
   test posts (a paid-only one for Bayern, one for Thüringen, a hidden one
-  and a scheduled one). Their names all start with `rls-test` /
+  and a scheduled one). For migration 12 it adds a test post with a PDF,
+  a video and their previews, test documents with previews for clients B
+  and G, and a few pictures without a row. Their names all start with `rls-test` /
   `[rls-test]`, or they belong to a fake login.
   - To make some client-layer changes and one "seen" date older, it
     switches off their date trigger for a moment, only for the test
@@ -988,7 +1098,8 @@ screens, or by you here in the SQL Editor. A client can never change
   fixed `search_path`, there are no views in `public`, and (since
   migration 9) no function in `public` or `private` takes a user ID.
 - **Checks:** it pretends to be each of them, the same way the website does
-  after a login, and runs 311 checks. (Before migration 11 there were 302,
+  after a login, and runs 331 checks. (Before migration 12 there were 311,
+  before migration 11 there were 302,
   before migration 10 there were 274,
   before migration 9 there were 238,
   before migration 8 there were 210,
@@ -996,7 +1107,7 @@ screens, or by you here in the SQL Editor. A client can never change
   before migration 6 there were 147,
   before migration 5 there were 124, before migration 4 there were 93,
   before migration 3 there were 75, and before migration 2 there were 46.
-  The new version only works once migration 11 is applied.)
+  The new version only works once migration 12 is applied.)
 - **Clean-up:** it deletes everything it created, the test files included.
   Supabase may refuse plain-SQL deletes on stored files ("use the Storage
   API instead"); the test switches that guard off for its own run only
@@ -1011,7 +1122,7 @@ screens, or by you here in the SQL Editor. A client can never change
 **Run it again** after every future migration that changes tables, grants
 or policies.
 
-## 14. Load a checklist template
+## 15. Load a checklist template
 
 Each of the owner's checklist templates is one JSON file in
 `content/checklists/`, named `<state>-<route>.json`
@@ -1093,13 +1204,13 @@ There are two layers, and both must allow something before it works.
 | `checklist_items` | read active items for **their own state and route**, **only on the paid plan** (no state or no route = no items) | read all (also archived); add and change (never delete; use `archived`) |
 | `progress` | read, tick and untick their own (paid only; ticking only for active items of their own state and route) | read everyone's (but not tick for them) |
 | `news_posts` | read published posts whose date has come, for their own state or for all states, **only once they have a state**; `paid_only` posts only on the paid plan | read all (drafts too); add, change, delete |
-| `news_attachments` | read the rows of the posts they can see (same rules as `news_posts`) | read all; add, change the order (`sort_order` only) and delete |
+| `news_attachments` | read the rows of the posts they can see (same rules as `news_posts`) | read all; add, change the order (`sort_order` only), fill in a missing preview once (`thumb_path`, migration 12) and delete |
 | files in the `news-files` bucket | read (download, signed links, listing) a file only when it has a `news_attachments` row they can read | read every file, also one without a row; upload (only to `<post id>/<uuid>.<jpg/png/webp/pdf>`), change and delete |
 | `checklist_templates` | read the template of **their own state and route**, **only on the paid plan** | read all; add and change (never delete) |
 | `client_item_settings` (client layer) | **paid plan only:** read their own rows, for steps they can read | read all; add and change (never delete; reset by emptying `applies`, `reason` and `note`) |
 | `client_details` | **paid plan only:** read their own | read all; add and change (never delete) |
-| `client_documents` ("Mis documentos") | **paid plan only:** read their own rows; never add, change or delete | read all; add (only `user_id`, `path`, `file_name`) and delete. **Nobody** changes a row. |
-| files in the `client-files` bucket | **paid plan only:** read (download, signed links, listing) a file only when it has their own `client_documents` row; never upload or delete | read every file, also one without a row; upload (only to `<an existing profile's id>/<uuid>.pdf`) and delete. **Nobody** replaces or moves a file. |
+| `client_documents` ("Mis documentos") | **paid plan only:** read their own rows; never add, change or delete | read all; add (only `user_id`, `path`, `file_name`, `thumb_path`), fill in a missing preview once (`thumb_path`, migration 12) and delete. **Nobody** changes anything else in a row. |
+| files in the `client-files` bucket | **paid plan only:** read (download, signed links, listing) a file only when it is the PDF or the preview (`thumb_path`) of their own `client_documents` row; never upload or delete | read every file, also one without a row; upload (only to `<an existing profile's id>/<uuid>.pdf`, or `.jpg` for a preview) and delete. **Nobody** replaces or moves a file. |
 | `client_dudas` ("Mis dudas") | **paid plan only:** read, add and change their own (only `user_id`, which must be their own, and `body`); never delete | read all (but not write a client's) |
 | `community_posts` | **paid plan only:** read the board (posts with an empty `state`) and **their own state's chat**; post there (only the text and the state); delete their own. At most 5 posts a minute and 100 in 24 hours. Nobody edits posts. | read all (the board and all 16 chats); post anywhere, with no speed limit; delete any post |
 

@@ -17,6 +17,12 @@
    preview tiles, never the full photos. Photos uploaded before migration 6
    have none.
 
+   Since migration 12, PDFs and videos get a preview too, at the same kind
+   of path in news-files (also a video's, whose own file is in
+   news-videos): the PDF's first page or a frame of the video, made in the
+   admin's browser (src/lib/filePreview.ts). Files uploaded earlier have
+   none until an admin presses "Crear vista previa".
+
    The pure functions here are tested by tests/newsFiles.test.ts, which
    Node runs directly. prepareFile() needs a browser (it draws on a
    canvas), so it is only called by the admin form. */
@@ -54,8 +60,9 @@ export interface Attachment {
   file_name: string
   /** Photos only, optional: the alt text (always null for PDFs and videos) */
   description: string | null
-  /** Photos only: the small copy's path (migration 6). null for PDFs and
-      for photos uploaded before migration 6. */
+  /** The preview's path in news-files: a photo's small copy (migration 6),
+      a PDF's first page or a video's frame (migration 12). null when it
+      has none (uploaded earlier, or the preview couldn't be made). */
   thumb_path: string | null
   sort_order: number
   created_at: string
@@ -169,18 +176,30 @@ export function thumbSize(width: number, height: number): { width: number; heigh
   return fitSize(width, height, THUMB_SIDE)
 }
 
-/** Where a photo's small copy goes: "<post id>/<another random uuid>.jpg".
-    Always a JPEG, and never the photo's own path (the database checks
+/** Where a preview goes (a photo's small copy, a PDF's first page, a
+    video's frame): "<post id>/<another random uuid>.jpg" in news-files.
+    Always a JPEG, and never the file's own path (the database checks
     both). */
 export function thumbPath(postId: string, uuid: string = crypto.randomUUID()): string {
   return filePath(postId, 'jpg', uuid)
 }
 
-/** The files to delete from storage when a file is removed: the file, and
-    a photo's small copy when it has one (never an empty entry). Both are
-    in the bucket of the file's kind (bucketOf). */
-export function storagePaths(file: Pick<Attachment, 'path' | 'thumb_path'>): string[] {
-  return file.thumb_path ? [file.path, file.thumb_path] : [file.path]
+/** What to delete from storage when a file is removed: the file, in the
+    bucket of its kind (bucketOf), and its preview when it has one, always
+    in news-files. One entry per bucket: a photo or a PDF with its preview
+    is one entry; a video with its preview is two (news-videos, then
+    news-files). */
+export function storageRemovals(file: Pick<Attachment, 'kind' | 'path' | 'thumb_path'>): { bucket: string; paths: string[] }[] {
+  const own = bucketOf(file.kind)
+  if (!file.thumb_path) return [{ bucket: own, paths: [file.path] }]
+  return own === BUCKET
+    ? [{ bucket: BUCKET, paths: [file.path, file.thumb_path] }]
+    : [{ bucket: own, paths: [file.path] }, { bucket: BUCKET, paths: [file.thumb_path] }]
+}
+
+/** Does this file still need "Crear vista previa"? (It has no preview.) */
+export function needsPreview(file: Pick<Attachment, 'thumb_path'>): boolean {
+  return !file.thumb_path
 }
 
 /* ---------- The preview's file area on the Novedades list ---------- */
@@ -188,15 +207,17 @@ export function storagePaths(file: Pick<Attachment, 'path' | 'thumb_path'>): str
 /** One tile of a post's file area:
     - thumb: a photo's small copy (path in storage)
     - photo: a photo without a small copy (uploaded before migration 6)
-    - pdf: a PDF
-    - video: a video
+    - pdf: a PDF, with its first page's preview (path) when it has one,
+      shown with a small "PDF" mark; otherwise the word "PDF"
+    - video: a video, with its frame's preview (path) when it has one,
+      shown with a small play mark; otherwise the word "Vídeo"
     - count: the black tile with a number (3 files: "3"; more than 4: the
       total number of files) */
 export type Tile =
   | { kind: 'thumb'; path: string }
   | { kind: 'photo' }
-  | { kind: 'pdf' }
-  | { kind: 'video' }
+  | { kind: 'pdf'; path: string | null }
+  | { kind: 'video'; path: string | null }
   | { kind: 'count'; count: number }
 
 /** The tiles of a post's file area, for its files in their order. The
@@ -213,14 +234,21 @@ export type Tile =
     number. No files: no tiles. */
 export function previewTiles(files: readonly Pick<Attachment, 'kind' | 'thumb_path'>[]): Tile[] {
   const fileTile = (file: Pick<Attachment, 'kind' | 'thumb_path'>): Tile =>
-    file.kind === 'pdf' ? { kind: 'pdf' }
-      : file.kind === 'video' ? { kind: 'video' }
+    file.kind === 'pdf' ? { kind: 'pdf', path: file.thumb_path ?? null }
+      : file.kind === 'video' ? { kind: 'video', path: file.thumb_path ?? null }
       : file.thumb_path ? { kind: 'thumb', path: file.thumb_path }
         : { kind: 'photo' }
   if (files.length === 3 || files.length > 4) {
     return [...files.slice(0, 3).map(fileTile), { kind: 'count', count: files.length }]
   }
   return files.map(fileTile)
+}
+
+/** The picture a tile shows (its path in news-files), or null when it
+    shows a word or a number: a photo's small copy, a PDF's first page or
+    a video's frame */
+export function tilePicture(tile: Tile): string | null {
+  return tile.kind === 'thumb' || tile.kind === 'pdf' || tile.kind === 'video' ? (tile.path || null) : null
 }
 
 /** How many files a post has, in words: "3 fotos y 1 PDF", "1 foto",
