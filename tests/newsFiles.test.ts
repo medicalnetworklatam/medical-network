@@ -20,7 +20,7 @@
 import {
   altText, bucketOf, filePath, filesCount, filesSummary, fileTypeError, fileTypeOf, fitSize, looksLikePdf, moveItem,
   nextSortOrder, orderChanges, previewTiles, shortName, sortAttachments, storageErrorMessage, storageRemovals, thumbPath,
-  thumbSize, tilePicture, typeOf, needsPreview, videoLabel,
+  thumbSize, tilePictures, typeOf, needsPreview, videoLabel,
   ACCEPT, HEIC, MAX_NAME, MAX_VIDEO_BYTES, THUMB_SIDE, WRONG_TYPE,
 } from '../src/lib/newsFiles.ts'
 import { NO_CONNECTION } from '../src/lib/dataErrors.ts'
@@ -161,49 +161,56 @@ check('a PDF\'s or a video\'s preview path follows the same database rule (post 
 check('a file without a preview offers "Crear vista previa"', needsPreview({ thumb_path: null }), true)
 check('a file with a preview doesn\'t', needsPreview({ thumb_path: post + '/t.jpg' }), false)
 
-/* ---------- The preview's file area on the Novedades list ---------- */
-const photo = (n: number) => ({ kind: 'image' as const, thumb_path: 't' + n + '.jpg' })
-const oldPhoto = { kind: 'image' as const, thumb_path: null }
-const pdf = { kind: 'pdf' as const, thumb_path: null }
+/* ---------- The mosaic on the Novedades list ---------- */
+const photo = (n: number) => ({ kind: 'image' as const, path: 'f' + n + '.jpg', thumb_path: 't' + n + '.jpg' })
+const oldPhoto = { kind: 'image' as const, path: 'old.jpg', thumb_path: null }
+const pdf = { kind: 'pdf' as const, path: 'd.pdf', thumb_path: null }
 const many = (n: number) => Array.from({ length: n }, (_, i) => photo(i + 1))
-const video = { kind: 'video' as const, thumb_path: null }
-check('no files: no tiles', previewTiles([]), [])
-check('1 video without a frame: a "Vídeo" tile', previewTiles([video]), [{ kind: 'video', path: null }])
-check('a photo and a video', previewTiles([photo(1), video]), [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'video', path: null }])
-check('5 files with a video: the first three, then "5"', previewTiles([video, pdf, photo(1), photo(2), photo(3)]),
-  [{ kind: 'video', path: null }, { kind: 'pdf', path: null }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 5 }])
-check('1 file: one tile (fills the square)', previewTiles([photo(1)]), [{ kind: 'thumb', path: 't1.jpg' }])
-check('1 old photo: a "Foto" tile', previewTiles([oldPhoto]), [{ kind: 'photo' }])
-check('1 PDF: a "PDF" tile', previewTiles([pdf]), [{ kind: 'pdf', path: null }])
-check('2 files: two tiles (a column), in their order', previewTiles([pdf, photo(1)]),
-  [{ kind: 'pdf', path: null }, { kind: 'thumb', path: 't1.jpg' }])
-check('3 files: the three files, then a black tile with "3"', previewTiles([pdf, oldPhoto, photo(1)]),
-  [{ kind: 'pdf', path: null }, { kind: 'photo' }, { kind: 'thumb', path: 't1.jpg' }, { kind: 'count', count: 3 }])
-check('4 files: all four, no number', previewTiles([photo(1), photo(2), photo(3), pdf]),
-  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'thumb', path: 't2.jpg' }, { kind: 'thumb', path: 't3.jpg' }, { kind: 'pdf', path: null }])
-check('5 files: the first three, then "5"', previewTiles(many(5)),
-  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'thumb', path: 't2.jpg' }, { kind: 'thumb', path: 't3.jpg' },
-    { kind: 'count', count: 5 }])
-check('6 files: the first three, then the total "6" (not "+N")', previewTiles([photo(1), oldPhoto, pdf, photo(4), photo(5), pdf]),
-  [{ kind: 'thumb', path: 't1.jpg' }, { kind: 'photo' }, { kind: 'pdf', path: null }, { kind: 'count', count: 6 }])
-check('10 files: "10"', previewTiles(many(10))[3], { kind: 'count', count: 10 })
-check('tiles per number of files: 0, 1, 2, 4, 4, 4, 4',
-  [0, 1, 2, 3, 4, 5, 6].map((n) => previewTiles(many(n)).length), [0, 1, 2, 4, 4, 4, 4])
-check('small copies asked for: at most 3 with more than 4 files',
-  previewTiles(many(6)).filter((t) => t.kind === 'thumb').length, 3)
-check('small copies asked for: 4 with 4 files', previewTiles(many(4)).filter((t) => t.kind === 'thumb').length, 4)
+const video = { kind: 'video' as const, path: 'v.mp4', thumb_path: null }
+const big = (n: number) => ({ kind: 'photo' as const, thumb: 't' + n + '.jpg', full: 'f' + n + '.jpg', large: true })
+const small = (n: number) => ({ ...big(n), large: false })
+check('no files: no tiles, nothing more', previewTiles([]), { tiles: [], more: 0 })
+check('1 file fills the block: a large tile', previewTiles([photo(1)]), { tiles: [big(1)], more: 0 })
+check('1 old photo: a "Foto" tile (no small copy)', previewTiles([oldPhoto]).tiles,
+  [{ kind: 'photo', thumb: null, full: 'old.jpg', large: true }])
+check('1 PDF without a preview: a "PDF" tile', previewTiles([pdf]).tiles, [{ kind: 'pdf', path: null, large: true }])
+check('1 video without a frame: a "Vídeo" tile', previewTiles([video]).tiles, [{ kind: 'video', path: null, large: true }])
+check('2 files side by side: both large, in their order', previewTiles([pdf, photo(1)]).tiles,
+  [{ kind: 'pdf', path: null, large: true }, big(1)])
+check('3 files: the first large, the two others small', previewTiles([photo(1), photo(2), photo(3)]),
+  { tiles: [big(1), small(2), small(3)], more: 0 })
+check('3 files: no black "3" tile any more', previewTiles([pdf, oldPhoto, photo(1)]).tiles.length, 3)
+check('4 files: the 2×2 grid, all small, no "+N"', previewTiles(many(4)),
+  { tiles: [small(1), small(2), small(3), small(4)], more: 0 })
+check('5 files: the first 4, "+1"', previewTiles(many(5)), { tiles: [small(1), small(2), small(3), small(4)], more: 1 })
+check('6 files: "+2" (the files not shown, not the total)', previewTiles([photo(1), oldPhoto, pdf, video, photo(5), pdf]).more, 2)
+check('10 files: "+6"', previewTiles(many(10)).more, 6)
+check('5 files with a video: the first four in their order',
+  previewTiles([video, pdf, photo(1), photo(2), photo(3)]).tiles.map((t) => t.kind), ['video', 'pdf', 'photo', 'photo'])
+check('tiles per number of files: 0, 1, 2, 3, 4, 4, 4',
+  [0, 1, 2, 3, 4, 5, 6].map((n) => previewTiles(many(n)).tiles.length), [0, 1, 2, 3, 4, 4, 4])
+check('"+N" per number of files: 0 up to 4, then the rest',
+  [0, 1, 2, 3, 4, 5, 6, 10].map((n) => previewTiles(many(n)).more), [0, 0, 0, 0, 0, 1, 2, 6])
+check('large tiles per number of files: all with 1 or 2, the first of 3, none with 4 or more',
+  [1, 2, 3, 4, 5].map((n) => previewTiles(many(n)).tiles.map((t) => t.large)),
+  [[true], [true, true], [true, false, false], [false, false, false, false], [false, false, false, false]])
+check('a photo\'s pictures: its small copy and the photo itself', tilePictures(big(1)), ['t1.jpg', 'f1.jpg'])
+check('links asked for: at most 4 tiles\' pictures with 6 files',
+  previewTiles(many(6)).tiles.flatMap(tilePictures), ['t1.jpg', 'f1.jpg', 't2.jpg', 'f2.jpg', 't3.jpg', 'f3.jpg', 't4.jpg', 'f4.jpg'])
+check('an old photo shows a word, so no link is asked for it (not even the photo)',
+  tilePictures(previewTiles([oldPhoto]).tiles[0]), [])
 
-/* ---------- What screen readers hear instead of the tiles ---------- */
+/* ---------- What screen readers hear instead of the mosaic ---------- */
 check('no files: nothing', filesSummary([]), '')
-check('phone box: no files, no box', filesCount([]), '')
-check('phone box: 1 foto', filesCount([photo(1)]), '1 foto')
-check('phone box: 3 fotos y 1 PDF', filesCount([photo(1), pdf, photo(2), oldPhoto]), '3 fotos y 1 PDF')
-check('phone box: 2 PDF', filesCount([pdf, pdf]), '2 PDF')
-check('phone box: 1 vídeo', filesCount([video]), '1 vídeo')
-check('phone box: 2 vídeos', filesCount([video, video]), '2 vídeos')
-check('phone box: 1 foto y 1 vídeo', filesCount([video, photo(1)]), '1 foto y 1 vídeo')
-check('phone box: 3 fotos, 1 vídeo y 1 PDF', filesCount([photo(1), pdf, video, photo(2), oldPhoto]), '3 fotos, 1 vídeo y 1 PDF')
-check('phone box: 2 vídeos y 2 PDF', filesCount([pdf, video, pdf, video]), '2 vídeos y 2 PDF')
+check('in words: no files, no box', filesCount([]), '')
+check('in words: 1 foto', filesCount([photo(1)]), '1 foto')
+check('in words: 3 fotos y 1 PDF', filesCount([photo(1), pdf, photo(2), oldPhoto]), '3 fotos y 1 PDF')
+check('in words: 2 PDF', filesCount([pdf, pdf]), '2 PDF')
+check('in words: 1 vídeo', filesCount([video]), '1 vídeo')
+check('in words: 2 vídeos', filesCount([video, video]), '2 vídeos')
+check('in words: 1 foto y 1 vídeo', filesCount([video, photo(1)]), '1 foto y 1 vídeo')
+check('in words: 3 fotos, 1 vídeo y 1 PDF', filesCount([photo(1), pdf, video, photo(2), oldPhoto]), '3 fotos, 1 vídeo y 1 PDF')
+check('in words: 2 vídeos y 2 PDF', filesCount([pdf, video, pdf, video]), '2 vídeos y 2 PDF')
 check('screen readers: a video', filesSummary([video, pdf]), 'Archivos: 1 vídeo y 1 PDF')
 check('1 foto', filesSummary([photo(1)]), 'Archivos: 1 foto')
 check('2 fotos', filesSummary([photo(1), oldPhoto]), 'Archivos: 2 fotos')
@@ -252,15 +259,22 @@ check('wrong type, no kind (Mis documentos): the message as before',
 check('wrong type in Novedades: names videos too', storageErrorMessage({ status: 400, statusCode: '415' }, 'video'), WRONG_TYPE)
 const pagedPdf = { kind: 'pdf' as const, thumb_path: 'p1.jpg' }
 const framedVideo = { kind: 'video' as const, thumb_path: 'v1.jpg' }
-check('1 PDF with its first page: a PDF tile with the picture', previewTiles([pagedPdf]), [{ kind: 'pdf', path: 'p1.jpg' }])
-check('1 video with its frame: a video tile with the picture', previewTiles([framedVideo]), [{ kind: 'video', path: 'v1.jpg' }])
+check('1 PDF with its first page: a PDF tile with the picture', previewTiles([pagedPdf]).tiles,
+  [{ kind: 'pdf', path: 'p1.jpg', large: true }])
+check('1 video with its frame: a video tile with the picture', previewTiles([framedVideo]).tiles,
+  [{ kind: 'video', path: 'v1.jpg', large: true }])
 check('mixed: each tile keeps its own kind (so its own mark)', previewTiles([framedVideo, pagedPdf, oldPhoto, photo(1), pdf]),
-  [{ kind: 'video', path: 'v1.jpg' }, { kind: 'pdf', path: 'p1.jpg' }, { kind: 'photo' }, { kind: 'count', count: 5 }])
-check('the picture of each tile: small copy, first page, frame; none for words and numbers',
-  previewTiles([photo(1), pagedPdf, framedVideo, pdf, video]).map(tilePicture), ['t1.jpg', 'p1.jpg', 'v1.jpg', null])
-check('no picture for an old photo, a PDF or video without one, or the number',
-  [{ kind: 'photo' } as const, { kind: 'pdf', path: null } as const, { kind: 'video', path: null } as const,
-    { kind: 'count', count: 3 } as const].map(tilePicture), [null, null, null, null])
+  {
+    tiles: [{ kind: 'video', path: 'v1.jpg', large: false }, { kind: 'pdf', path: 'p1.jpg', large: false },
+      { kind: 'photo', thumb: null, full: 'old.jpg', large: false }, small(1)],
+    more: 1,
+  })
+check('the pictures of each tile: photo and small copy, first page, frame; none for words',
+  previewTiles([photo(1), pagedPdf, framedVideo, pdf]).tiles.map(tilePictures),
+  [['t1.jpg', 'f1.jpg'], ['p1.jpg'], ['v1.jpg'], []])
+check('no picture for an old photo, or a PDF or video without one',
+  [{ kind: 'photo', thumb: null, full: 'x.jpg', large: true } as const, { kind: 'pdf', path: null, large: true } as const,
+    { kind: 'video', path: null, large: false } as const].map(tilePictures), [[], [], []])
 check('too big video', storageErrorMessage({ status: 413 }, 'video'), 'El vídeo pesa más de 50 MB.')
 check('too big photo (with its kind)', storageErrorMessage({ status: 413 }, 'image'), 'El archivo pesa más de 10 MB.')
 check('not allowed', storageErrorMessage({ status: 400, statusCode: '403' }).startsWith('No se permitió.'), true)

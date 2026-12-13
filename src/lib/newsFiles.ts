@@ -13,15 +13,19 @@
 
    Each photo also gets a small copy (about 480 px, JPEG, migration 6) at
    "<post id>/<another random uuid>.jpg", made in the browser when the
-   photo is uploaded. The Novedades list shows the small copies in its
-   preview tiles, never the full photos. Photos uploaded before migration 6
-   have none.
+   photo is uploaded. Photos uploaded before migration 6 have none. The
+   Novedades list's mosaic (13 Dec 2026) shows the photo itself in its
+   large tiles and in every tile on wider screens; the small copy only in
+   the small tiles on phones (Novedades.tsx).
 
    Since migration 12, PDFs and videos get a preview too, at the same kind
    of path in news-files (also a video's, whose own file is in
    news-videos): the PDF's first page or a frame of the video, made in the
    admin's browser (src/lib/filePreview.ts). Files uploaded earlier have
-   none until an admin presses "Crear vista previa".
+   none until an admin presses "Crear vista previa". Since the mosaic
+   (13 Dec 2026), a news PDF's or video's new preview is at most 2000 px
+   (NEWS_PREVIEW_SIDE), so the mosaic's large tiles stay sharp; the first
+   ones made, at 480 px, stay as they are (a preview is set once).
 
    The pure functions here are tested by tests/newsFiles.test.ts, which
    Node runs directly. prepareFile() needs a browser (it draws on a
@@ -202,59 +206,66 @@ export function needsPreview(file: Pick<Attachment, 'thumb_path'>): boolean {
   return !file.thumb_path
 }
 
-/* ---------- The preview's file area on the Novedades list ---------- */
+/* ---------- The mosaic on the Novedades list ---------- */
 
-/** One tile of a post's file area:
-    - thumb: a photo's small copy (path in storage)
-    - photo: a photo without a small copy (uploaded before migration 6)
-    - pdf: a PDF, with its first page's preview (path) when it has one,
-      shown with a small "PDF" mark; otherwise the word "PDF"
-    - video: a video, with its frame's preview (path) when it has one,
-      shown with a small play mark; otherwise the word "Vídeo"
-    - count: the black tile with a number (3 files: "3"; more than 4: the
-      total number of files) */
+/** One tile of a post's mosaic (DECISIONS.md, 13 Dec 2026: "How Novedades
+    shows a post's files: a mosaic"):
+    - photo: its small copy (thumb) and the photo itself (full), both in
+      news-files. A photo without a small copy (uploaded before
+      migration 6) shows the word "Foto" (thumb null).
+    - pdf: its first page's preview (path) when it has one, shown with a
+      small "PDF" mark; otherwise the word "PDF"
+    - video: its frame's preview (path) when it has one, shown with a play
+      mark; otherwise the word "Vídeo"
+    large: the tile is one of the mosaic's big ones (1 or 2 files, or the
+    big one of 3), so a photo there always uses the photo itself: its
+    480 px small copy would look blurry on a sharp screen. */
 export type Tile =
-  | { kind: 'thumb'; path: string }
-  | { kind: 'photo' }
-  | { kind: 'pdf'; path: string | null }
-  | { kind: 'video'; path: string | null }
-  | { kind: 'count'; count: number }
+  | { kind: 'photo'; thumb: string | null; full: string; large: boolean }
+  | { kind: 'pdf'; path: string | null; large: boolean }
+  | { kind: 'video'; path: string | null; large: boolean }
 
-/** The tiles of a post's file area, for its files in their order. The
-    square keeps its size; what fills it depends on the number of files
-    (DECISIONS.md, 18 Nov 2026, evening):
-    - 1 file: one tile filling the square
-    - 2 files: a column of two tiles
-    - 3 files: three tiles (top left, top right, bottom left) and a black
-      tile with "3" (bottom right)
-    - 4 files: the 2×2 grid
-    - more than 4: the first three files and a black tile with the total
-      number of files
-    So there are 0, 1, 2 or 4 tiles; the page picks the layout from that
-    number. No files: no tiles. */
-export function previewTiles(files: readonly Pick<Attachment, 'kind' | 'thumb_path'>[]): Tile[] {
-  const fileTile = (file: Pick<Attachment, 'kind' | 'thumb_path'>): Tile =>
-    file.kind === 'pdf' ? { kind: 'pdf', path: file.thumb_path ?? null }
-      : file.kind === 'video' ? { kind: 'video', path: file.thumb_path ?? null }
-      : file.thumb_path ? { kind: 'thumb', path: file.thumb_path }
-        : { kind: 'photo' }
-  if (files.length === 3 || files.length > 4) {
-    return [...files.slice(0, 3).map(fileTile), { kind: 'count', count: files.length }]
-  }
-  return files.map(fileTile)
+/** A post's mosaic: the tiles shown (at most MOSAIC_TILES) and how many
+    files are left out (shown as "+N" on the last tile; 0 for none) */
+export interface Mosaic {
+  tiles: Tile[]
+  more: number
 }
 
-/** The picture a tile shows (its path in news-files), or null when it
-    shows a word or a number: a photo's small copy, a PDF's first page or
-    a video's frame */
-export function tilePicture(tile: Tile): string | null {
-  return tile.kind === 'thumb' || tile.kind === 'pdf' || tile.kind === 'video' ? (tile.path || null) : null
+/** At most this many tiles in a mosaic */
+export const MOSAIC_TILES = 4
+
+/** The mosaic of a post's files, in their order. The page picks the
+    layout from the number of tiles:
+    - 1 file: one tile filling the block
+    - 2 files: side by side
+    - 3 files: one large on the left, two small stacked on the right
+    - 4 files: a 2×2 grid
+    - 5 or more: the first 4, the fourth with "+N" (the files not shown)
+    No files: no tiles. */
+export function previewTiles(files: readonly Pick<Attachment, 'kind' | 'path' | 'thumb_path'>[]): Mosaic {
+  const shown = files.slice(0, MOSAIC_TILES)
+  const tiles = shown.map((file, i): Tile => {
+    const large = files.length <= 2 || (files.length === 3 && i === 0)
+    return file.kind === 'pdf' ? { kind: 'pdf', path: file.thumb_path ?? null, large }
+      : file.kind === 'video' ? { kind: 'video', path: file.thumb_path ?? null, large }
+        : { kind: 'photo', thumb: file.thumb_path ?? null, full: file.path, large }
+  })
+  return { tiles, more: files.length - shown.length }
+}
+
+/** The pictures a tile may show (paths in news-files), to ask links for:
+    a photo's small copy and the photo itself (the page picks one by the
+    tile and the screen), a PDF's first page, a video's frame. None for a
+    tile that shows a word. */
+export function tilePictures(tile: Tile): string[] {
+  if (tile.kind === 'photo') return tile.thumb ? [tile.thumb, tile.full] : []
+  return tile.path ? [tile.path] : []
 }
 
 /** How many files a post has, in words: "3 fotos y 1 PDF", "1 foto",
     "2 PDF", "1 vídeo", "2 fotos, 1 vídeo y 1 PDF". '' when there are no
-    files. ("PDF" stays the same in the plural.) Shown on phones in a box
-    above the post's tag, instead of the file area. */
+    files. ("PDF" stays the same in the plural.) Used by filesSummary. */
 export function filesCount(files: readonly Pick<Attachment, 'kind'>[]): string {
   const photos = files.filter((f) => f.kind === 'image').length
   const videos = files.filter((f) => f.kind === 'video').length
@@ -266,7 +277,7 @@ export function filesCount(files: readonly Pick<Attachment, 'kind'>[]): string {
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' y ' + parts[parts.length - 1] : parts.join('')
 }
 
-/** What screen readers hear instead of the tiles: "Archivos: 3 fotos y
+/** What screen readers hear instead of the mosaic: "Archivos: 3 fotos y
     1 PDF", "Archivos: 1 foto", "Archivos: 2 PDF". '' when there are no
     files. */
 export function filesSummary(files: readonly Pick<Attachment, 'kind'>[]): string {

@@ -17,7 +17,7 @@
    Node.js 22 runs this TypeScript file directly. */
 
 import { readFileSync } from 'node:fs'
-import { canPreview, frameTime, pdfScale, NO_PREVIEW, PREVIEW_QUALITY, PREVIEW_SIDE } from '../src/lib/filePreview.ts'
+import { canPreview, frameTime, pdfScale, NEWS_PREVIEW_SIDE, NO_PREVIEW, PREVIEW_QUALITY, PREVIEW_SIDE } from '../src/lib/filePreview.ts'
 import { fitSize } from '../src/lib/newsFiles.ts'
 
 let passed = 0
@@ -53,6 +53,11 @@ check('a page with no size is drawn as it is', pdfScale(0, 0), 1)
 check('previews are 480 px on the longest side', PREVIEW_SIDE, 480)
 check('JPEG quality 0.8, like the photos\' small copies', PREVIEW_QUALITY, 0.8)
 check('a video frame of 1920 × 1080 becomes 480 × 270', fitSize(1920, 1080, PREVIEW_SIDE), { width: 480, height: 270 })
+check('news PDFs\' and videos\' previews are as big as a photo, 2000 px (the mosaic)', NEWS_PREVIEW_SIDE, 2000)
+check('a news video frame of 1920 × 1080 stays 1920 × 1080', fitSize(1920, 1080, NEWS_PREVIEW_SIDE), { width: 1920, height: 1080 })
+check('a news A4 page: the height becomes 2000 px', Math.round(842 * pdfScale(595, 842, NEWS_PREVIEW_SIDE)), 2000)
+check('a news A4 page: about 1413 px wide, twice a large tile of about 750 px',
+  Math.round(595 * pdfScale(595, 842, NEWS_PREVIEW_SIDE)), 1413)
 check('every kind of file can have a preview', (['image', 'pdf', 'video'] as const).map(canPreview), [true, true, true])
 check('the quiet notice', NO_PREVIEW, 'No se pudo crear la vista previa. El archivo se ve como hasta ahora.')
 

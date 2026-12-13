@@ -8,18 +8,19 @@ import { stateFilter, stateName, visibleToClientOf } from '../lib/viewAs.ts'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import {
-  filesCount, filesSummary, previewTiles, sortAttachments, tilePicture, BUCKET, LINK_SECONDS, type Attachment, type Tile,
+  filesSummary, previewTiles, sortAttachments, tilePictures, BUCKET, LINK_SECONDS, type Attachment, type Tile,
 } from '../lib/newsFiles.ts'
 import { readListScroll, saveListScroll, type FromList } from '../lib/listScroll.ts'
 import { commentsCount } from '../lib/postText.ts'
 import { readerOrder } from '../lib/newsOrder.ts'
 import styles from './Novedades.module.css'
 
-/** What the list needs of a post's file: its kind, its small copy (photos
-    since migration 6) and its place. Never the full file's path: the list
-    never loads full photos or PDFs. */
-type PreviewFile = Pick<Attachment, 'id' | 'kind' | 'thumb_path' | 'sort_order' | 'created_at'>
-const PREVIEW_FILE_COLUMNS = 'id, kind, thumb_path, sort_order, created_at'
+/** What the list needs of a post's file: its kind, its path, its preview
+    (thumb_path) and its place. The path is only used for photos: the
+    mosaic shows a photo itself where its small copy would look blurry
+    (newsFiles.ts, previewTiles). The list never loads a PDF or a video. */
+type PreviewFile = Pick<Attachment, 'id' | 'kind' | 'path' | 'thumb_path' | 'sort_order' | 'created_at'>
+const PREVIEW_FILE_COLUMNS = 'id, kind, path, thumb_path, sort_order, created_at'
 
 /** One news post as the list gets it (title and body are plain text) */
 interface NewsPost {
@@ -43,7 +44,7 @@ interface NewsPost {
 }
 
 /** Signed links (file addresses that stop working after 1 hour) of the
-    small copies, by path. A path missing here couldn't get a link. */
+    mosaics' pictures, by path. A path missing here couldn't get a link. */
 type Links = Record<string, string>
 
 /* The answer of one news request. `key` says which request it answers
@@ -60,7 +61,8 @@ type NewsResult =
     Pinned posts come first, the newest pinned on top, with a "Fijada"
     chip (DECISIONS.md, 13 Dec 2026, late night; src/lib/newsOrder.ts).
     Each post is a preview (DECISIONS.md, 18 Nov 2026, evening): date, tag,
-    title, the start of the text, and its files as small tiles. The whole
+    title, the start of the text, and its files as a mosaic (DECISIONS.md,
+    13 Dec 2026: "How Novedades shows a post's files: a mosaic"). The whole
     preview opens the full post, /novedades/<id> (NovedadPost.tsx). Going
     back returns the reader to where they were in the list.
 
@@ -95,7 +97,7 @@ export default function Novedades() {
         // same view as a client of this state: published, date has come,
         // this state or all states. Each post is then checked again
         // (visibleToClientOf), so a hidden or scheduled post is never shown,
-        // and no small copy is asked for one that was dropped.
+        // and no picture is asked for one that was dropped.
         // Each post comes with its files' rows and the number of its
         // comments in the same request. The count is made under RLS
         // (migration 9): only comments this reader may read are counted.
@@ -207,15 +209,17 @@ export default function Novedades() {
   )
 }
 
-/** One signed link for every preview shown on the page (photos' small
-    copies, PDFs' first pages and videos' frames, all in news-files; at most
-    4 per post), all made in ONE request. The storage service makes a link
-    only for a file the reader may read (migrations 6 and 12). If the
-    request fails, the posts are still shown and their tiles show "Foto",
-    "PDF" or "Vídeo". */
+/** One signed link for every picture the mosaics may show (photos and
+    their small copies, PDFs' first pages and videos' frames, all in
+    news-files; at most 4 tiles per post), all made in ONE request. A link
+    costs nothing until its picture is loaded, and the browser loads only
+    the one each tile shows. The storage service makes a link only for a
+    file the reader may read (migrations 5, 6 and 12). If the request
+    fails, the posts are still shown and their tiles show "Foto", "PDF" or
+    "Vídeo". */
 async function thumbLinks(client: NonNullable<typeof supabase>, posts: NewsPost[]): Promise<Links> {
   const paths = posts.flatMap((p) =>
-    previewTiles(sortAttachments(p.news_attachments ?? [])).flatMap((t) => tilePicture(t) ?? []))
+    previewTiles(sortAttachments(p.news_attachments ?? [])).tiles.flatMap(tilePictures))
   if (paths.length === 0) return {}
   try {
     const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS)
@@ -232,10 +236,10 @@ async function thumbLinks(client: NonNullable<typeof supabase>, posts: NewsPost[
 
 /** One news post as a preview, in its own frame: the date and the tag in
     one cell; in the other, the title, the start of the text (plain text,
-    no links: the whole preview is one link already), the number of
-    comments when there are any, and, when the post has files, a square file area on the right, filled by the number of files
-    (see previewTiles in newsFiles.ts). On phones there is no file area:
-    a box above the tag says how many files there are instead.
+    no links: the whole preview is one link already), when the post has
+    files, one wide block with all of them (the mosaic, on every screen
+    size; see previewTiles in newsFiles.ts), and the number of comments
+    when there are any.
 
     The title is the only link (its accessible name is the title); CSS
     stretches its ::after layer over the whole frame, above every other part
@@ -250,34 +254,34 @@ function Post({ post, to, readerState, links, onOpen }: {
   onOpen: () => void
 }) {
   const files = useMemo(() => sortAttachments(post.news_attachments ?? []), [post.news_attachments])
-  const tiles = useMemo(() => previewTiles(files), [files])
+  const mosaic = useMemo(() => previewTiles(files), [files])
+  const tiles = mosaic.tiles
   const comments = commentsCount(post.news_comments?.[0]?.count ?? 0)
   const state: FromList = { fromList: true }
   return (
     <article className={styles.post + ' ' + styles.isPreview}>
       <NewsMeta
-        publishedAt={post.published_at} state={post.state} readerState={readerState} filesNote={filesCount(files)}
-        pinned={post.pinned === true}
+        publishedAt={post.published_at} state={post.state} readerState={readerState} pinned={post.pinned === true}
       />
-      <div className={styles.preview + (tiles.length ? ' ' + styles.hasFiles : '')}>
+      <div className={styles.preview}>
         <h2 className={styles.postTitle}>
           <Link className={styles.postLink} to={to} state={state} onClick={onOpen}>
             {post.title}
           </Link>
         </h2>
         {post.body && <PreviewText text={post.body} />}
-        {comments && <p className={styles.previewComments}>{comments}</p>}
         {tiles.length > 0 && (
           <>
             {/* Screen readers hear "Archivos: 3 fotos y 1 PDF" instead */}
-            <div className={styles.fileArea} aria-hidden="true">
-              <div className={styles.tiles + ' ' + TILES_LAYOUT[tiles.length]}>
-                {tiles.map((tile, i) => <TileCell key={i} tile={tile} links={links} />)}
-              </div>
+            <div className={styles.mosaic + ' ' + MOSAIC_LAYOUT[tiles.length]} aria-hidden="true">
+              {tiles.map((tile, i) => (
+                <TileCell key={i} tile={tile} links={links} more={i === tiles.length - 1 ? mosaic.more : 0} />
+              ))}
             </div>
             <p className="sr-only">{filesSummary(files)}</p>
           </>
         )}
+        {comments && <p className={styles.previewComments}>{comments}</p>}
       </div>
     </article>
   )
@@ -306,30 +310,51 @@ function PreviewText({ text }: { text: string }) {
   )
 }
 
-/** The file area's layout by the number of tiles (previewTiles gives 1, 2
-    or 4): one tile filling the square, a column of two, or the 2×2 grid */
-const TILES_LAYOUT: Record<number, string> = {
-  1: styles.tilesOne,
-  2: styles.tilesColumn,
-  4: styles.tilesGrid,
+/** The mosaic's layout by the number of tiles (previewTiles gives 1 to 4):
+    one tile filling the block, two side by side, one large and two small,
+    or the 2×2 grid */
+const MOSAIC_LAYOUT: Record<number, string> = {
+  1: styles.mosaicOne,
+  2: styles.mosaicTwo,
+  3: styles.mosaicThree,
+  4: styles.mosaicFour,
 }
 
-/** One tile of the file area: a photo's small copy (cropped to its tile),
-    a PDF's first page with a small "PDF" mark, a video's frame with a play
-    mark (migration 12), "FOTO", "PDF" or "VÍDEO" for a file without one
-    (or whose link failed), or the black tile with a number. Decoration
-    only: the summary is read instead. */
-function TileCell({ tile, links }: { tile: Tile; links: Links }) {
-  if (tile.kind === 'thumb' && links[tile.path]) {
+/** Phones: the small tiles there are small enough for a photo's 480 px
+    small copy (the same width as the phone layout in Novedades.module.css) */
+const PHONE = '(max-width: 700px)'
+
+/** One tile of the mosaic: a picture cropped to fill its tile, with a small
+    "PDF" mark on a PDF's first page and a play mark on a video's frame
+    (migration 12); "FOTO", "PDF" or "VÍDEO" for a file without a preview
+    (or whose link failed). The last tile of a post with more than 4 files
+    gets a dark "+N" on top. Decoration only: the summary is read instead.
+
+    Which picture of a photo (so no tile looks blurry on a sharp screen):
+    a large tile always shows the photo itself (at most 2000 px); a small
+    tile shows the photo itself too, except on phones, where it is small
+    enough for the 480 px small copy (a <picture> lets the browser pick). */
+function TileCell({ tile, links, more }: { tile: Tile; links: Links; more: number }) {
+  const extra = more > 0 ? <span className={styles.tileMore}>+{more}</span> : null
+  if (tile.kind === 'photo' && tile.thumb && (links[tile.thumb] || links[tile.full])) {
+    const full = links[tile.full]
+    const thumb = links[tile.thumb]
+    const img = (src: string) => <img className={styles.tileImg} src={src} alt="" loading="lazy" decoding="async" />
     return (
       <span className={styles.tile}>
-        <img className={styles.tileImg} src={links[tile.path]} alt="" loading="lazy" decoding="async" />
+        {!full ? img(thumb) : tile.large || !thumb ? img(full) : (
+          <picture className={styles.tilePicture}>
+            <source media={PHONE} srcSet={thumb} />
+            {img(full)}
+          </picture>
+        )}
+        {extra}
       </span>
     )
   }
   if ((tile.kind === 'pdf' || tile.kind === 'video') && tile.path && links[tile.path]) {
     return (
-      <span className={styles.tile + ' ' + styles.tileMarked}>
+      <span className={styles.tile}>
         <img
           className={styles.tileImg + (tile.kind === 'pdf' ? ' ' + styles.isPage : '')}
           src={links[tile.path]} alt="" loading="lazy" decoding="async"
@@ -337,13 +362,12 @@ function TileCell({ tile, links }: { tile: Tile; links: Links }) {
         {tile.kind === 'pdf'
           ? <span className={styles.tileMark}>PDF</span>
           : <span className={styles.tileMark + ' ' + styles.isPlay} />}
+        {extra}
       </span>
     )
   }
-  if (tile.kind === 'thumb' || tile.kind === 'photo') {
-    return <span className={styles.tile + ' ' + styles.tileWord}>Foto</span>
-  }
-  if (tile.kind === 'pdf') return <span className={styles.tile + ' ' + styles.tilePdf}>PDF</span>
-  if (tile.kind === 'video') return <span className={styles.tile + ' ' + styles.tileVideo}>Vídeo</span>
-  return <span className={styles.tile + ' ' + styles.tileCount}>{tile.count}</span>
+  const word = tile.kind === 'photo' ? ['Foto', styles.tileWord]
+    : tile.kind === 'pdf' ? ['PDF', styles.tilePdf]
+      : ['Vídeo', styles.tileVideo]
+  return <span className={styles.tile + ' ' + word[1]}>{word[0]}{extra}</span>
 }

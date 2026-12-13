@@ -16,11 +16,6 @@ function dateParts(iso: string): { day: string; month: string; year: string; tex
     the full post (NovedadPost.tsx): "NOV 2026" over a big "18.", then the
     post's tag, "Todos los estados" or its Bundesland (in German).
 
-    filesNote (the list only): how many files the post has, "3 fotos y
-    1 PDF", in a box above the tag. CSS shows it on phones only, where the
-    preview has no file area. Screen readers hear the preview's own
-    summary instead, so the box is hidden from them.
-
     pinned (migration 11): a small dark "Fijada" chip above the tag. A
     pinned post comes first in the list (src/lib/newsOrder.ts).
 
@@ -28,11 +23,10 @@ function dateParts(iso: string): { day: string; month: string; year: string; tex
     for a post for the reader's own Bundesland (readerState), Para todos
     for "Todos los estados", and stays uncoloured for another state's post
     (only admins can open those). The tag says the same in words. */
-export default function NewsMeta({ publishedAt, state, readerState, filesNote = '', pinned = false }: {
+export default function NewsMeta({ publishedAt, state, readerState, pinned = false }: {
   publishedAt: string
   state: string | null
   readerState: string | null
-  filesNote?: string
   pinned?: boolean
 }) {
   const date = dateParts(publishedAt)
@@ -48,7 +42,6 @@ export default function NewsMeta({ publishedAt, state, readerState, filesNote = 
       </time>
       <div className={styles.postLabels}>
         {pinned && <p className={styles.postPinned}>Fijada</p>}
-        {filesNote && <p className={styles.postFilesNote} aria-hidden="true">{filesNote}</p>}
         {stateName
           ? <p className={styles.postTag} lang="de">{stateName}</p>
           : <p className={styles.postTag}>Todos los estados</p>}
