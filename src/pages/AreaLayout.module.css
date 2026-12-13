@@ -25,6 +25,11 @@
 
 /* The page's side: its <main> fills the whole height */
 .content {
+  /* The content column (13 Dec 2026, night, later): on a large monitor
+     the page's cells keep their content in a centred column of
+     --client-content-w (redesign.css), in the room next to the dark
+     column; their lines and backgrounds still reach the edge */
+  --gutter: max(var(--gutter-base), (100vw - var(--col-w) - var(--client-content-w)) / 2);
   min-width: 0;
   display: flex;
   flex-direction: column;

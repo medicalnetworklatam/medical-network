@@ -38,6 +38,12 @@
   align-items: start;
   border-bottom: 1px solid var(--rule);
 }
+/* On a large monitor (wider than an iPad in landscape) both columns stay
+   in the admin content column (13 Dec 2026, night, later); phones and
+   iPads keep the full width */
+@media (min-width: 1367px) {
+  .tool { padding-inline: max(0px, (100vw - var(--admin-content-w)) / 2 - var(--gutter-base)); }
+}
 
 /* ---------- The answers ---------- */
 .answers {
@@ -622,7 +628,7 @@
   main:has(.tool) > div:not(:has(.tool)) { display: none; }
   .answers,
   .no-print { display: none; }
-  .tool { display: block; border-bottom: 0; }
+  .tool { display: block; padding-inline: 0; border-bottom: 0; }
   .report { page: diagnostico; border-left: 0; }
   .marca { display: block; }
   .cab,

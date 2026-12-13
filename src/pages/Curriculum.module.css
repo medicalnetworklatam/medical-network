@@ -44,6 +44,9 @@
   width: 100%;
   max-width: 760px;
   margin-inline: auto;
+  /* already a narrow column: inside it, the normal side margin, whatever
+     the page's (13 Dec 2026, night, later) */
+  --gutter: var(--gutter-base);
 }
 @container area-main (min-width: 820px) {
   .form { border-inline: 1px solid var(--rule); }

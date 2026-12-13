@@ -38,8 +38,9 @@
   letter-spacing: .16em;
   text-transform: uppercase;
 }
-/* a gap of a ruled line between two days */
-.day + .day .day-title { border-top: 1px solid var(--rule); margin-top: 18px; }
+/* some room between two days, with no line on top of it: the room
+   stays empty and never looks like an empty ruled row */
+.day + .day .day-title { margin-top: 18px; }
 
 .rows {
   margin: 0;

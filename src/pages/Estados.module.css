@@ -13,6 +13,10 @@
 ------------------------------------------------------------------- */
 
 .page {
+  /* The content column (13 Dec 2026, night, later): on a large monitor
+     the bar, the title and the actions line up with the map's own box
+     (--estados-content-w, redesign.css); the map itself doesn't change */
+  --gutter: max(var(--gutter-base), (100vw - var(--estados-content-w)) / 2);
   min-height: 100vh;
   min-height: 100dvh;
 }
