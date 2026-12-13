@@ -2398,13 +2398,13 @@ begin
 
   -- CHECK (migrations 8 and 12): the bucket client-files is private, at
   -- most 10 MB per file, and takes only PDF and (since migration 12, for
-  -- the previews) JPEG
+  -- the previews) JPEG: exactly these two, in migration 12's order, so an
+  -- extra type fails
   select count(*) into cnt from storage.buckets
    where id = 'client-files'
      and public is false
      and file_size_limit = 10485760
-     and cardinality(allowed_mime_types) = 2
-     and allowed_mime_types @> array['application/pdf', 'image/jpeg'];
+     and allowed_mime_types = array['application/pdf', 'image/jpeg'];
   if cnt <> 1 then
     raise exception 'FAIL: the bucket client-files is missing, public, or has the wrong size limit or file types';
   end if;
