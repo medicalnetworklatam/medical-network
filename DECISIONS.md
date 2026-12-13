@@ -32,7 +32,7 @@ Last updated: 13 Dec 2026. This is the source of truth for the project. When a d
   - Fuentes
 - **The official BW average duration is not shown** (owner's decision, 12 Dec 2026).
 - **bw11 stays "aplica" by default;** admins set it to "no aplica" by hand for clients who choose the Gutachten.
-- **Status:** SQL not yet applied.
+- **Status:** SQL applied on 13 Dec 2026; checked on the live page.
 
 ## Changes on 12 Dec 2026: the owner's 2015 photo, Historias card 2 removed, a calendar page
 
