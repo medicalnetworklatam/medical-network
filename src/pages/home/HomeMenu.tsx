@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { Link } from 'react-router'
 import SessionButton from '../SessionButton.tsx'
 import { useAuth } from '../../lib/auth.ts'
+import { useHomePath } from '../../lib/useHomePath.ts'
 import { home, sections } from '../../content/home.ts'
 import { Rich } from './Rich.tsx'
 import CallLink from './CallLink.tsx'
@@ -19,6 +20,8 @@ import styles from '../Home.module.css'
     outside, tabbing out or choosing a link also closes it. */
 export default function HomeMenu() {
   const { session, loading } = useAuth()
+  /* "Mi área": /admin for admins, /novedades for clients */
+  const area = useHomePath()
   const [open, setOpen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -107,9 +110,11 @@ export default function HomeMenu() {
         </li>
         {loading ? null : session ? (
           <>
-            <li>
-              <Link className={styles.menuItem} to="/novedades" onClick={() => close(false)}>{home.header.myArea}</Link>
-            </li>
+            {area && (
+              <li>
+                <Link className={styles.menuItem} to={area} onClick={() => close(false)}>{home.header.myArea}</Link>
+              </li>
+            )}
             <li>
               <SessionButton className={styles.menuItem} />
             </li>

@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import SessionButton from './SessionButton.tsx'
 import styles from './Admin.module.css'
 
-/** Where the page's one back link goes, and its words */
+/** Where the page's one back link goes, and its words. `arrow: false`:
+    not a way back but a plain link (the admin home's "Mi perfil") */
 export interface Back {
   to: string
   label: string
+  arrow?: boolean
 }
 
 /** How the page's cells are laid out:
@@ -24,7 +26,7 @@ export type AdminBody = 'wide' | 'hub'
     `action` ("Actualizar"). */
 export default function AdminLayout({
   title, label = 'administración', nameLabel = false, nameTitle = false, clientTitle = false, titleNote,
-  compact = false, action, back = { to: '/novedades', label: 'Novedades' }, body = 'wide', children,
+  compact = false, action, back = { to: '/admin', label: 'Administración' }, body = 'wide', children,
 }: {
   title: string
   /** null: no label */
@@ -52,7 +54,8 @@ export default function AdminLayout({
     <div className={styles.page}>
       <header className={styles.header}>
         <Link className={styles.pill} to={back.to}>
-          <span aria-hidden="true">←</span> <span className={styles.pillText}>{back.label}</span>
+          {back.arrow !== false && <><span aria-hidden="true">←</span>{' '}</>}
+          <span className={styles.pillText}>{back.label}</span>
         </Link>
         <SessionButton />
       </header>

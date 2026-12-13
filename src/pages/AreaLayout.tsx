@@ -25,8 +25,13 @@ export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'curriculum' 
     Ivan on 20 Nov 2026, Mi expediente on 21 Nov 2026, Mis documentos on
     21 Nov 2026, night; Mi currículum added and Comunidad MNL hidden on
     30 Nov 2026): Mi perfil, Novedades, Mi expediente, Mis documentos, Mi
-    currículum, Chat de <Bundesland>, Administración (admins only),
-    Calendario, Contacto, Cerrar sesión. The current page is marked. */
+    currículum, Chat de <Bundesland>, Calendario, Contacto, Cerrar sesión.
+    The current page is marked.
+
+    Clients only: admins never see this column (DECISIONS.md, 13 Dec 2026,
+    late night). Every page drawn inside it sends an admin to /admin
+    (landing.ts, RequireLogin), and "Ver como cliente" draws Novedades and
+    the chat in its own frame (ViewAsLayout.tsx). */
 export default function AreaLayout({ current, children }: { current: AreaPage; children: ReactNode }) {
   const { profile } = useProfile()
   const firstName = profile?.first_name?.trim().split(/\s+/)[0] ?? ''
@@ -120,12 +125,6 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
               accounts get the page's own message */}
           {row('curriculum', '/curriculum', 'Mi currículum')}
           {row('chat', '/chat', chatLabel)}
-
-          {/* Admins only. Hiding the link is not the protection: the admin
-              pages check again, and the database decides (RLS). */}
-          {profile?.is_admin === true && (
-            <Link className={styles.row} to="/admin">Administración</Link>
-          )}
 
           {/* Calendar: it doesn't work yet; the whole box links to /calendario */}
           <CalendarPreview current={current === 'calendario'} />

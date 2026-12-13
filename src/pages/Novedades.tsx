@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router'
-import AreaLayout from './AreaLayout.tsx'
+import ReaderFrame from './ReaderFrame.tsx'
 import NewsMeta from './NewsMeta.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
-import { useProfile } from '../lib/profile.ts'
+import { useReader } from '../lib/reader.ts'
+import { stateFilter, stateName, visibleToClientOf } from '../lib/viewAs.ts'
 import { supabase } from '../lib/supabase.ts'
 import { dataErrorMessage } from '../lib/dataErrors.ts'
 import {
@@ -11,7 +12,6 @@ import {
 } from '../lib/newsFiles.ts'
 import { readListScroll, saveListScroll, type FromList } from '../lib/listScroll.ts'
 import { commentsCount } from '../lib/postText.ts'
-import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './Novedades.module.css'
 
 /** What the list needs of a post's file: its kind, its small copy (photos
@@ -25,6 +25,8 @@ interface NewsPost {
   id: string
   title: string
   body: string
+  /** Asked for so the page can check it again (visibleToClientOf) */
+  published: boolean
   published_at: string
   /** The Bundesland the post is for, or null for all states */
   state: string | null
@@ -55,13 +57,18 @@ type NewsResult =
     Each post is a preview (DECISIONS.md, 18 Nov 2026, evening): date, tag,
     title, the start of the text, and its files as small tiles. The whole
     preview opens the full post, /novedades/<id> (NovedadPost.tsx). Going
-    back returns the reader to where they were in the list. */
+    back returns the reader to where they were in the list.
+
+    The same page draws "Ver como cliente" (DECISIONS.md, 13 Dec 2026, late
+    night) at /admin/vista/<state>/novedades: the state comes from the
+    address instead of the profile (useReader), and the frame is the view
+    mode's banner instead of the dark column (ReaderFrame). */
 export default function Novedades() {
-  const { profile } = useProfile()
-  const stateId = profile?.main_state ?? null
+  const reader = useReader()
+  const stateId = reader.stateId
   /* German name of the state, '' when none is chosen yet */
-  const name = MAP_SHAPES.find((s) => s.id === stateId)?.name ?? ''
-  usePageTitle((name || 'Novedades') + ' · Medical Network')
+  const name = stateName(stateId)
+  usePageTitle(reader.viewAs ? 'Vista de cliente · Administración' : (name || 'Novedades') + ' · Medical Network')
 
 
   /* ---------- News ---------- */
@@ -72,29 +79,34 @@ export default function Novedades() {
     // No state chosen: no request at all
     if (!stateId || !supabase) return
     const client = supabase
+    const state = stateId
     const key = stateId + ':' + attempt
     let cancelled = false
     async function load() {
       let result: NewsResult
       try {
         // RLS already limits clients to their state (and paid_only). Asking
-        // for the same here gives admins the same view as a client of this
-        // state: published, date has come, this state or all states.
+        // for the same here gives admins (who may read every post) the
+        // same view as a client of this state: published, date has come,
+        // this state or all states. Each post is then checked again
+        // (visibleToClientOf), so a hidden or scheduled post is never shown,
+        // and no small copy is asked for one that was dropped.
         // Each post comes with its files' rows and the number of its
         // comments in the same request. The count is made under RLS
         // (migration 9): only comments this reader may read are counted.
+        const now = new Date()
         const { data, error } = await client
           .from('news_posts')
-          .select('id, title, body, published_at, state, news_attachments(' + PREVIEW_FILE_COLUMNS + '), news_comments(count)')
+          .select('id, title, body, published, published_at, state, news_attachments(' + PREVIEW_FILE_COLUMNS + '), news_comments(count)')
           .eq('published', true)
-          .lte('published_at', new Date().toISOString())
-          .or('state.is.null,state.eq.' + stateId)
+          .lte('published_at', now.toISOString())
+          .or(stateFilter(state))
           .order('published_at', { ascending: false })
           .returns<NewsPost[]>()
         if (error) {
           result = { key, ok: false, error: dataErrorMessage(error) }
         } else {
-          const posts = data ?? []
+          const posts = (data ?? []).filter((post) => visibleToClientOf(post, state, now))
           result = { key, ok: true, posts, links: await thumbLinks(client, posts) }
         }
       } catch (err) {
@@ -135,7 +147,7 @@ export default function Novedades() {
   const titleStyle = { '--title-chars': titleChars } as CSSProperties
 
   return (
-    <AreaLayout current="novedades">
+    <ReaderFrame current="novedades">
       {/* The news */}
       <main className={styles.main}>
         <header className={styles.head}>
@@ -176,12 +188,15 @@ export default function Novedades() {
         ) : (
           <div className={styles.posts}>
             {current.posts.map((post) => (
-              <Post key={post.id} post={post} readerState={stateId} links={current.links} onOpen={rememberPlace} />
+              <Post
+                key={post.id} post={post} to={reader.postPath(post.id)} readerState={stateId}
+                links={current.links} onOpen={rememberPlace}
+              />
             ))}
           </div>
         )}
       </main>
-    </AreaLayout>
+    </ReaderFrame>
   )
 }
 
@@ -216,8 +231,10 @@ async function thumbLinks(client: NonNullable<typeof supabase>, posts: NewsPost[
     The title is the only link (its accessible name is the title); CSS
     stretches its ::after layer over the whole frame, above every other part
     of the card, so clicking or tapping anywhere opens the post. */
-function Post({ post, readerState, links, onOpen }: {
+function Post({ post, to, readerState, links, onOpen }: {
   post: NewsPost
+  /** The full post's address (/novedades/<id>, or the view mode's) */
+  to: string
   /** The reader's own Bundesland, for the colour of the date cell */
   readerState: string | null
   links: Links
@@ -232,7 +249,7 @@ function Post({ post, readerState, links, onOpen }: {
       <NewsMeta publishedAt={post.published_at} state={post.state} readerState={readerState} filesNote={filesCount(files)} />
       <div className={styles.preview + (tiles.length ? ' ' + styles.hasFiles : '')}>
         <h2 className={styles.postTitle}>
-          <Link className={styles.postLink} to={'/novedades/' + post.id} state={state} onClick={onOpen}>
+          <Link className={styles.postLink} to={to} state={state} onClick={onOpen}>
             {post.title}
           </Link>
         </h2>
