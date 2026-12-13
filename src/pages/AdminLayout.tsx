@@ -12,9 +12,11 @@ export interface Back {
 }
 
 /** How the page's cells are laid out:
-    - wide: across the whole width (tables, forms, a client's pages)
-    - hub: the big link-buttons, filling the rest of the screen */
-export type AdminBody = 'wide' | 'hub'
+    - wide: tables, forms, a client's pages; on a large monitor in the
+      framed content column (Admin.module.css)
+    - hub: the big link-buttons, filling the rest of the screen
+    - full: across the whole width (the diagnostic: its own two columns) */
+export type AdminBody = 'wide' | 'hub' | 'full'
 
 /** The frame of the admin pages (DECISIONS.md, 21 Nov 2026, night, later):
     a dark top bar with the page's one back link and "Cerrar sesión", then
@@ -48,7 +50,7 @@ export default function AdminLayout({
      from code (React's style prop): the site's CSP blocks style="..." */
   const titleChars = Math.max(...title.split(' ').map((w) => w.length)) + 1
   const titleStyle = { '--title-chars': titleChars } as CSSProperties
-  const bodyClass = body === 'hub' ? ' ' + styles.isHub : ''
+  const bodyClass = body === 'hub' ? ' ' + styles.isHub : body === 'full' ? ' ' + styles.isFull : ''
 
   return (
     <div className={styles.page}>

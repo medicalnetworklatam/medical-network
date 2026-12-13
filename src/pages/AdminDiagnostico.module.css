@@ -36,11 +36,13 @@
   display: grid;
   grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
   align-items: start;
-  /* On a large monitor both columns stay in the admin content column
-     (13 Dec 2026, night, later); inside them the normal side margin */
-  padding-inline: max(0px, (100vw - var(--admin-content-w)) / 2 - var(--gutter-base));
-  --gutter: var(--gutter-base);
   border-bottom: 1px solid var(--rule);
+}
+/* On a large monitor (wider than an iPad in landscape) both columns stay
+   in the admin content column (13 Dec 2026, night, later); phones and
+   iPads keep the full width */
+@media (min-width: 1367px) {
+  .tool { padding-inline: max(0px, (100vw - var(--admin-content-w)) / 2 - var(--gutter-base)); }
 }
 
 /* ---------- The answers ---------- */

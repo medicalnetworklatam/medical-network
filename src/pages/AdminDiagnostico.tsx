@@ -51,7 +51,7 @@ export default function AdminDiagnostico() {
   }
 
   return (
-    <AdminLayout title="Diagnóstico" compact back={{ to: '/admin', label: 'Administración' }}>
+    <AdminLayout title="Diagnóstico" compact body="full" back={{ to: '/admin', label: 'Administración' }}>
       <div className={styles.tool}>
         <ColumnaRespuestas a={a} responder={responder} reiniciar={reiniciar} />
         <Informe

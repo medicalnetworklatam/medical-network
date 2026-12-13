@@ -14,9 +14,12 @@
              client and news tables. Estado, Expediente, Documentos,
              Fotos y PDF and the news form are one column at every width
              (13 Dec 2026, night, later).
-   Large monitors: the content stays in a centred column,
-             --admin-content-w (redesign.css), by making --gutter wider
-             (.page below); the ruled lines still reach the edges.
+   Large monitors (from 1367px, wider than an iPad): the top bar and
+             the title cell keep the screen's edges; everything under
+             them stays in a centred column, --admin-content-w
+             (redesign.css), framed by a 1px line on each side, so every
+             row line ends on it. The big link-buttons of a hub still
+             share the whole width (Ivan's review of PR #58).
    Up to 900px: the tables turn every row into a block of
              "label .... value" lines.
    Up to 700px: the big link-buttons are stacked.
@@ -26,8 +29,6 @@
 ------------------------------------------------------------------- */
 
 .page {
-  /* The content column: wider side margins on a large monitor */
-  --gutter: max(var(--gutter-base), (100vw - var(--admin-content-w)) / 2);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -163,6 +164,26 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
+}
+
+/* The content column (Ivan's review of PR #58), from 1367px, so phones
+   and iPads keep the whole width. Every page's cells, and a hub's cells
+   above its big buttons (a post's "Publicación", messages), stay in a
+   centred column of --admin-content-w plus the normal side margins. A
+   1px line on each side frames it, so every row line ends on it; the
+   lines run down to the end of the page. Not the big buttons (they share
+   the whole width) and not the diagnostic (its own two columns). */
+@media (min-width: 1367px) {
+  .body:not(.is-hub):not(.is-full) { flex: 1 0 auto; }
+  .body:not(.is-hub):not(.is-full),
+  .body.is-hub > :not(.big-nav) {
+    width: 100%;
+    max-width: calc(var(--admin-content-w) + 2 * var(--gutter-base));
+    margin-inline: auto;
+    /* 1px, or none while the screen isn't wider than the column */
+    border-inline: 0 solid var(--rule);
+    border-inline-width: clamp(0px, (100vw - var(--admin-content-w) - 2 * var(--gutter-base)) * 1000, 1px);
+  }
 }
 
 .card {
@@ -309,21 +330,14 @@
   line-height: 1.4;
   vertical-align: top;
 }
+.table th:first-child,
+.table td:first-child { padding-left: var(--gutter); }
+.table th:last-child,
+.table td:last-child { padding-right: var(--gutter); }
 .table .name-cell,
 .table .wrap-cell { overflow-wrap: break-word; }
 .table .nowrap-cell { white-space: nowrap; }
 .table th:first-child { width: 24%; }
-/* On a large monitor the table, with its row lines, stays inside the
-   content column (Ivan, 13 Dec 2026: the lines don't run to the edges) */
-.table {
-  --extra: calc(var(--gutter) - var(--gutter-base));
-  width: calc(100% - 2 * var(--extra));
-  margin-inline: var(--extra);
-}
-.table th:first-child,
-.table td:first-child { padding-left: var(--gutter-base); }
-.table th:last-child,
-.table td:last-child { padding-right: var(--gutter-base); }
 
 .client-link {
   display: inline-flex;
@@ -570,9 +584,6 @@
 .big-link {
   /* the title's size is measured on this cell's width (cqi units) */
   container-type: inline-size;
-  /* The big buttons share the whole width, also on a large monitor (Ivan,
-     13 Dec 2026); inside each, the normal side margin, not the page's */
-  --gutter: var(--gutter-base);
   position: relative;
   display: flex;
   flex: 1 1 auto;
