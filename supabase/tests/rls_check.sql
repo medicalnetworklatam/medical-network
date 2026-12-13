@@ -1,5 +1,5 @@
 -- =============================================================================
--- RLS check: proves the access rules from migrations 1 to 12 work.
+-- RLS check: proves the access rules from migrations 1 to 13 work.
 -- =============================================================================
 -- Paste this whole file into Supabase's SQL Editor and press "Run".
 -- Run it after every migration, and again after any change to policies or
@@ -32,6 +32,9 @@
 --      paid-only test post with a PDF and a video that have previews, and
 --      a few more test PDFs with previews in clients' folders of
 --      client-files (again only rows, no real content).
+--      Migration 13 (the notifications panel) has its own block, marked
+--      "BEGIN Migration 13" / "END Migration 13", with its own fake logins
+--      (clients I and J and a second admin), which it removes itself.
 --   3. Pretends to be each of them in turn, the same way the website would be
 --      after a login, and checks what they can and can't see or change.
 --   4. Deletes everything it created.
@@ -2839,10 +2842,13 @@ begin
 
   -- CHECK (migration 9): new comments go through the same two trigger
   -- functions as community posts (author and name; speed limit)
+  -- (Migration 13 adds a third trigger, note_news_comment, which records
+  -- the comment for the admins' notifications panel.)
   select string_agg(t.tgname || '=' || t.tgfoid::regproc::text, ',' order by t.tgname) into txt
     from pg_trigger t
    where t.tgrelid = 'public.news_comments'::regclass and not t.tgisinternal;
   if txt is distinct from 'limit_news_comment_rate=private.limit_community_post_rate,'
+                          'note_news_comment=private.note_news_comment,'
                           'set_news_comment_author=private.set_community_post_author' then
     raise exception 'FAIL: news_comments has the triggers "%"', txt;
   end if;
@@ -4392,6 +4398,376 @@ begin
   if rc <> 2 then raise exception 'FAIL: admin deleted % of a news PDF and its preview', rc; end if;
   ok := ok + 1;
 
+  -- ===========================================================================
+  -- ===== BEGIN Migration 13: the notifications panel ==========================
+  -- ===========================================================================
+  -- (notification_events, notification_reads and their four functions.)
+  -- This whole block is self-contained: it has its own variables (a block
+  -- inside the script, "declare ... begin ... end"), its own fake logins
+  -- (client I, client J and a second admin) and removes them itself at its
+  -- end. Earlier sections already made test clients comment, write, tick,
+  -- save dudas and send CVs; those events are removed with their logins in
+  -- the clean-up below.
+  declare
+    ci     uuid := gen_random_uuid();  -- client I: paid, rls-test-route, no state and no name at first
+    cj     uuid := gen_random_uuid();  -- client J: free, no state, no name (only admins change it)
+    adm2   uuid := gen_random_uuid();  -- a second admin
+    ev_ids    bigint[];  -- client I's events, as the admin sees them
+    ev_name   bigint;    -- client I's "name" event
+    ev_max    bigint;    -- client I's newest event
+    cm_i      uuid;      -- client I's comment on the free Bayern post
+  begin
+    -- -------------------------------------------------------------------------
+    -- Migration 13: setup, as you (postgres)
+    -- -------------------------------------------------------------------------
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    insert into auth.users (instance_id, id, aud, role, email,
+                            raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values
+      ('00000000-0000-0000-0000-000000000000', ci,   'authenticated', 'authenticated',
+       'rls-test-i@example.invalid',      '{}', '{}', now(), now()),
+      ('00000000-0000-0000-0000-000000000000', cj,   'authenticated', 'authenticated',
+       'rls-test-j@example.invalid',      '{}', '{}', now(), now()),
+      ('00000000-0000-0000-0000-000000000000', adm2, 'authenticated', 'authenticated',
+       'rls-test-admin2@example.invalid', '{}',
+       '{"first_name": "Carla", "last_names": "Vega"}', now(), now());
+    update public.profiles set plan = 'paid', route = 'rls-test-route' where id = ci;
+    update public.profiles set is_admin = true where id = adm2;
+
+    -- CHECK (migration 13): your own changes in the SQL Editor create no event
+    update public.profiles set last_names = 'Prueba' where id = ci;
+    select count(*) into cnt from public.notification_events where client_id in (ci, cj, adm2);
+    if cnt <> 0 then raise exception 'FAIL: a change in the SQL Editor created % notification events', cnt; end if;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13, as CLIENT I: the seven things that create an event
+    -- -------------------------------------------------------------------------
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', ci, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- the name step, then the name emptied and filled again (no second event)
+    update public.profiles set first_name = 'Inés' where id = ci;
+    update public.profiles set first_name = null where id = ci;
+    update public.profiles set first_name = 'Inés María' where id = ci;
+    -- a state chosen on the map
+    update public.profiles set main_state = 'by' where id = ci;
+    -- a step ticked
+    insert into public.progress (user_id, item_id) values (ci, item_active);
+    -- Mis dudas: saved, saved again unchanged (no event), changed
+    insert into public.client_dudas (user_id, body) values (ci, 'Una duda');
+    update public.client_dudas set body = 'Una duda' where user_id = ci;
+    update public.client_dudas set body = 'Dos dudas' where user_id = ci;
+    -- the CV sent, then sent again
+    insert into public.cv_submissions (user_id, body, data) values (ci, 'Mi currículum', '{}');
+    update public.cv_submissions set body = 'Mi currículum, otra vez' where user_id = ci;
+    -- a message in Bayern's chat, and a post on the board (no event)
+    insert into public.community_posts (body, state) values ('[rls-test] hola chat', 'by');
+    insert into public.community_posts (body) values ('[rls-test] hola tablón');
+    -- a comment on the free Bayern post
+    insert into public.news_comments (post_id, body) values (n_free, '[rls-test] comentario de I')
+      returning id into cm_i;
+
+    -- CHECK (migration 13): a client reads no events and no read marks, and
+    -- the panel's functions give them nothing and mark nothing
+    select count(*) into cnt from public.notification_events;
+    if cnt <> 0 then raise exception 'FAIL: client I reads % notification events', cnt; end if;
+    select count(*) into cnt from public.notification_reads;
+    if cnt <> 0 then raise exception 'FAIL: client I reads % notification read marks', cnt; end if;
+    select count(*) into cnt from public.admin_notifications();
+    if cnt <> 0 then raise exception 'FAIL: client I gets % rows from admin_notifications()', cnt; end if;
+    select count(*) into cnt from public.admin_unread_notifications();
+    if cnt <> 0 then raise exception 'FAIL: client I gets % rows from admin_unread_notifications()', cnt; end if;
+    if public.mark_all_notifications_read(9223372036854775807) <> 0
+       or public.mark_notifications_read(array[1, 2, 3]::bigint[]) <> 0 then
+      raise exception 'FAIL: client I marked notification events as read';
+    end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): a client can't add, change or delete events (and
+    -- can't add a read mark: checked further down, once an event's number
+    -- is known)
+    begin
+      insert into public.notification_events (client_id, kind) values (ci, 'dudas');
+      raise exception 'FAIL: client I added a notification event';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      update public.notification_events set kind = 'dudas' where client_id = ci;
+      raise exception 'FAIL: client I may change notification events';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      delete from public.notification_events where client_id = ci;
+      raise exception 'FAIL: client I may delete notification events';
+    exception when insufficient_privilege then null;
+    end;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13, as a LOGGED-OUT visitor (anon)
+    -- -------------------------------------------------------------------------
+    reset role;
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    set local role anon;
+
+    -- CHECK (migration 13): a logged-out visitor reads nothing and may run
+    -- none of the panel's functions
+    begin
+      select count(*) into cnt from public.notification_events;
+      raise exception 'FAIL: a logged-out visitor may read notification events';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      select count(*) into cnt from public.notification_reads;
+      raise exception 'FAIL: a logged-out visitor may read notification read marks';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      select count(*) into cnt from public.admin_notifications();
+      raise exception 'FAIL: a logged-out visitor may run admin_notifications()';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.mark_all_notifications_read(1);
+      raise exception 'FAIL: a logged-out visitor may run mark_all_notifications_read()';
+    exception when insufficient_privilege then null;
+    end;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13, as the ADMIN
+    -- -------------------------------------------------------------------------
+    reset role;
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- CHECK (migration 13): the admin sees exactly client I's nine events:
+    -- name 1, state 1, tick 1, dudas 2, cv 2, chat 1, comment 1
+    select string_agg(kind || '=' || n, ',' order by kind) into txt
+      from (select kind, count(*) as n from public.notification_events
+             where client_id = ci group by kind) x;
+    if txt is distinct from 'chat=1,comment=1,cv=2,dudas=2,name=1,state=1,tick=1' then
+      raise exception 'FAIL: client I''s notification events are "%" instead of chat=1,comment=1,cv=2,dudas=2,name=1,state=1,tick=1', txt;
+    end if;
+    select array_agg(id order by id), max(id) into ev_ids, ev_max
+      from public.notification_events where client_id = ci;
+    select id into ev_name from public.notification_events where client_id = ci and kind = 'name';
+    ok := ok + 1;
+
+    -- CHECK (migration 13): each event links to its own source row, and the
+    -- chosen state is stored
+    select count(*) into cnt from public.notification_events
+     where client_id = ci
+       and ((kind = 'comment' and comment_id = cm_i)
+         or (kind = 'chat' and message_id = (select p.id from public.community_posts p
+                                              where p.author_id = ci and p.state = 'by'))
+         or (kind = 'tick' and item_id = item_active)
+         or (kind = 'cv' and cv_client_id = ci)
+         or (kind = 'state' and state = 'by')
+         or (kind in ('dudas', 'name')));
+    if cnt <> 9 then raise exception 'FAIL: only % of client I''s 9 events link to the right row', cnt; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): the panel's page reads the details live: the
+    -- comment's post and text, the chat's state, the client's name; all
+    -- unread for this admin
+    select count(*) into cnt from public.admin_notifications() n
+     where n.client_id = ci and not n.is_read and n.first_name = 'Inés María'
+       and ((n.kind = 'comment' and n.post_id = n_free and n.post_state = 'by'
+             and n.excerpt = '[rls-test] comentario de I' and n.post_title is not null)
+         or (n.kind = 'chat' and n.message_state = 'by' and n.excerpt = '[rls-test] hola chat')
+         or (n.kind = 'state' and n.chosen_state = 'by' and n.client_state = 'by')
+         or n.kind in ('name', 'tick', 'dudas', 'cv'));
+    if cnt <> 9 then raise exception 'FAIL: admin_notifications() shows % of client I''s 9 events correctly', cnt; end if;
+    select count(*) into cnt from public.admin_unread_notifications() where id = any (ev_ids);
+    if cnt <> 9 then raise exception 'FAIL: admin_unread_notifications() lists % of client I''s 9 events', cnt; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): the admin can't add, change or delete events
+    begin
+      insert into public.notification_events (client_id, kind) values (ci, 'dudas');
+      raise exception 'FAIL: the admin added a notification event';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      update public.notification_events set created_at = now() where id = ev_name;
+      raise exception 'FAIL: the admin may change notification events';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      delete from public.notification_events where id = ev_name;
+      raise exception 'FAIL: the admin may delete notification events';
+    exception when insufficient_privilege then null;
+    end;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): an admin's own actions create no event: a
+    -- comment, a chat message, a client's state and name, their own tick,
+    -- dudas and CV
+    insert into public.news_comments (post_id, body) values (n_free, '[rls-test] comentario del equipo');
+    insert into public.community_posts (body, state) values ('[rls-test] el equipo en el chat', 'by');
+    update public.profiles set main_state = 'th', first_name = 'Juana' where id = cj;
+    insert into public.progress (user_id, item_id) values (adm, item_active) on conflict do nothing;
+    insert into public.client_dudas (user_id, body) values (adm, 'Duda del equipo')
+      on conflict (user_id) do update set body = 'Duda del equipo, cambiada';
+    insert into public.cv_submissions (user_id, body, data) values (adm, 'CV del equipo', '{}')
+      on conflict (user_id) do update set body = 'CV del equipo, otra vez';
+    select count(*) into cnt from public.notification_events where client_id in (adm, adm2, cj);
+    if cnt <> 0 then raise exception 'FAIL: an admin''s own actions created % notification events', cnt; end if;
+    select count(*) into cnt from public.notification_events where client_id = ci;
+    if cnt <> 9 then raise exception 'FAIL: an admin''s actions changed client I''s events (% instead of 9)', cnt; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): the admin marks one event read; marking it again
+    -- marks nothing
+    if public.mark_notifications_read(array[ev_name]) <> 1 then
+      raise exception 'FAIL: the admin could not mark an event as read';
+    end if;
+    if public.mark_notifications_read(array[ev_name]) <> 0 then
+      raise exception 'FAIL: an event was marked read twice';
+    end if;
+    select count(*) into cnt from public.admin_notifications() n
+     where n.id = any (ev_ids) and n.is_read;
+    if cnt <> 1 then raise exception 'FAIL: the admin has % read events of client I instead of 1', cnt; end if;
+    select count(*) into cnt from public.admin_unread_notifications() where id = any (ev_ids);
+    if cnt <> 8 then raise exception 'FAIL: the admin has % unread events of client I instead of 8', cnt; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): an admin can't add a read mark for another
+    -- admin (the website can't even send admin_id)
+    begin
+      insert into public.notification_reads (admin_id, event_id) values (adm2, ev_max);
+      raise exception 'FAIL: an admin added a read mark for another admin';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      update public.notification_reads set read_at = now() where admin_id = adm;
+      raise exception 'FAIL: an admin may change read marks';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      delete from public.notification_reads where admin_id = adm;
+      raise exception 'FAIL: an admin may delete read marks';
+    exception when insufficient_privilege then null;
+    end;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13, as the SECOND ADMIN
+    -- -------------------------------------------------------------------------
+    reset role;
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', adm2, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- CHECK (migration 13): the first admin's read mark doesn't count for
+    -- the second admin, who can't see it either
+    select count(*) into cnt from public.admin_notifications() n
+     where n.id = any (ev_ids) and n.is_read;
+    if cnt <> 0 then raise exception 'FAIL: the second admin sees % of client I''s events as read', cnt; end if;
+    select count(*) into cnt from public.notification_reads where admin_id = adm;
+    if cnt <> 0 then raise exception 'FAIL: the second admin reads the first admin''s read marks'; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): "Marcar todo como leído" marks everything up to
+    -- client I's newest event, for the second admin only
+    perform public.mark_all_notifications_read(ev_max);
+    select count(*) into cnt from public.notification_reads where event_id = any (ev_ids);
+    if cnt <> 9 then raise exception 'FAIL: the second admin has % of client I''s 9 events read', cnt; end if;
+    select count(*) into cnt from public.admin_unread_notifications() where id = any (ev_ids);
+    if cnt <> 0 then raise exception 'FAIL: the second admin still has % unread events of client I', cnt; end if;
+    ok := ok + 1;
+
+    -- back as the FIRST ADMIN
+    reset role;
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- CHECK (migration 13): the second admin's "todo" didn't change the
+    -- first admin's marks
+    select count(*) into cnt from public.admin_unread_notifications() where id = any (ev_ids);
+    if cnt <> 8 then raise exception 'FAIL: the first admin has % unread events of client I instead of 8', cnt; end if;
+    ok := ok + 1;
+
+    -- CHECK (migration 13): deleting the source deletes the event: the
+    -- admin deletes client I's comment and CV
+    delete from public.news_comments where id = cm_i;
+    delete from public.cv_submissions where user_id = ci;
+    select count(*) into cnt from public.notification_events
+     where client_id = ci and kind in ('comment', 'cv');
+    if cnt <> 0 then raise exception 'FAIL: % events stayed after their comment or CV was deleted', cnt; end if;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13, as CLIENT I again
+    -- -------------------------------------------------------------------------
+    reset role;
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', ci, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- CHECK (migration 13): a client can't add a read mark, for themselves
+    -- or for an admin, not even through the functions
+    begin
+      insert into public.notification_reads (event_id) values (ev_name);
+      raise exception 'FAIL: client I added a notification read mark';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      insert into public.notification_reads (admin_id, event_id) values (adm, ev_max);
+      raise exception 'FAIL: client I added a read mark for an admin';
+    exception when insufficient_privilege then null;
+    end;
+    if public.mark_notifications_read(ev_ids) <> 0 or public.mark_all_notifications_read(ev_max) <> 0 then
+      raise exception 'FAIL: client I marked notification events as read';
+    end if;
+    ok := ok + 1;
+
+    -- unticks the step, and deletes their chat message
+    delete from public.progress where user_id = ci and item_id = item_active;
+    delete from public.community_posts where author_id = ci;
+
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- CHECK (migration 13): unticking removed the tick's event, deleting the
+    -- message removed the chat's event; name, state and dudas stay
+    select string_agg(kind || '=' || n, ',' order by kind) into txt
+      from (select kind, count(*) as n from public.notification_events
+             where client_id = ci group by kind) x;
+    if txt is distinct from 'dudas=2,name=1,state=1' then
+      raise exception 'FAIL: after the deletes, client I''s events are "%" instead of dudas=2,name=1,state=1', txt;
+    end if;
+    ok := ok + 1;
+
+    -- -------------------------------------------------------------------------
+    -- Migration 13: clean up this block's own logins, as you (postgres)
+    -- -------------------------------------------------------------------------
+    delete from public.news_comments where body = '[rls-test] comentario del equipo';
+    delete from public.community_posts where body like '[rls-test]%' and author_id in (adm, ci);
+    delete from public.progress where user_id = adm and item_id = item_active;
+    delete from public.client_dudas where user_id = adm;
+    delete from public.cv_submissions where user_id = adm;
+    delete from auth.users where id in (ci, cj, adm2);
+
+    -- CHECK (migration 13): deleting the logins removed their events and
+    -- read marks
+    select (select count(*) from public.notification_events where client_id in (ci, cj, adm2))
+         + (select count(*) from public.notification_reads where admin_id = adm2)
+         + (select count(*) from public.profiles where id in (ci, cj, adm2))
+      into cnt;
+    if cnt <> 0 then raise exception 'FAIL: % rows of migration 13''s test logins were left behind', cnt; end if;
+    ok := ok + 1;
+  end;
+  -- ===========================================================================
+  -- ===== END Migration 13 =====================================================
+  -- ===========================================================================
+
   -- ---------------------------------------------------------------------------
   -- Clean up, as you (postgres) again
   -- ---------------------------------------------------------------------------
@@ -4445,6 +4821,9 @@ begin
            where (bucket_id = 'client-files' and name = any (doc_preview_files))
               or (bucket_id = 'news-files' and name = any (news_preview_files))
               or (bucket_id = 'news-videos' and name = pv_vid_file))
+       -- migration 13: the test logins' notification events and read marks
+       + (select count(*) from public.notification_events where client_id in (a, b, c, d, ce, cf, cg, ch, adm))
+       + (select count(*) from public.notification_reads where admin_id in (a, b, c, d, ce, cf, cg, ch, adm))
     into cnt;
   if cnt <> 0 then raise exception 'FAIL: % test rows were left behind', cnt; end if;
   ok := ok + 1;
