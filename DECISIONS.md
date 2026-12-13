@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 12 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 13 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -14,6 +14,25 @@ Last updated: 12 Dec 2026. This is the source of truth for the project. When a d
   - about 25 accounts in the first 12 months
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
+
+## Changes on 13 Dec 2026: the BW checklist template of 12 Dec
+
+- **The owner's template of 12 Dec 2026 replaces the 20 Nov one** (`content/checklists/bw-medico_drittstaat.json`, Baden-Württemberg, `medico_drittstaat`). The SQL is made by the script, `supabase/content/bw-medico_drittstaat.sql`.
+- **Same 26 codes,** so ticks stay and nothing is added, archived or renamed. The changed steps are edited in place (see "Template updates", 20 Nov).
+- **Changed:**
+  - bw5 (its reason)
+  - b1 (Dokument 216, plazo 1–6 meses)
+  - b2 (420 € por adelantado)
+  - b3 (supervision, 2 years, extension not guaranteed)
+  - b4
+  - b5 (average-duration sentence removed)
+  - a reason for bw11
+  - the block 3 subtitle
+  - Autoridad y costos (FSP row; "Duración media" row removed)
+  - Fuentes
+- **The official BW average duration is not shown** (owner's decision, 12 Dec 2026).
+- **bw11 stays "aplica" by default;** admins set it to "no aplica" by hand for clients who choose the Gutachten.
+- **Status:** SQL applied on 13 Dec 2026; checked on the live page.
 
 ## Changes on 12 Dec 2026: the owner's 2015 photo, Historias card 2 removed, a calendar page
 

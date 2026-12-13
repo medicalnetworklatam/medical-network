@@ -2,10 +2,10 @@
   "meta": {
     "plantilla": "Expediente Baden-Württemberg · Médico · título de fuera de la UE (Drittstaat)",
     "reglas": "Reforma del 01/11/2026",
-    "basada_en": "generador-bw-reforma.py (versión del 18/11/2026)",
-    "generada": "2026-11-20",
+    "basada_en": "generador-bw-reforma.py (versión del 18/11/2026) + las correcciones del 21/11/2026 y lo añadido a la FICHA BADEN-WUERTTEMBERG hasta el 04/12/2026",
+    "generada": "2026-12-12",
     "datos_de_clientes": "ninguno",
-    "nota_alcance": "Esta es la única ruta construida con las reglas posteriores al 01/11/2026. Las demás rutas y Länder del generador general son anteriores a la reforma.",
+    "nota_alcance": "Ruta construida con las reglas posteriores al 01/11/2026. También existe Berlín médico Drittstaat con reglas nuevas (generador del 27/11/2026), pero no está en este archivo. Las demás rutas y Länder del generador general son anteriores a la reforma.",
     "marcadores": {
       "{pais}": "País donde vive, estudió y ejerció el cliente (en este generador es un solo país para todo).",
       "{genero:masculino|femenino}": "Se elige una de las dos formas según el género del cliente. El generador real no tiene un campo de género: este marcador es nuevo.",
@@ -16,12 +16,14 @@
     "reglas_de_no_aplica": {
       "bw4": "Fijo en no aplica salvo cambio de nombre.",
       "bw5": "Fijo en no aplica salvo que el nombre esté escrito distinto en los documentos.",
-      "bw16": "No aplica con Kenntnisprüfung; aplica si el cliente elige Gutachten.",
-      "p3": "Aplica salvo que se sepa que NO ejerció 6 meses o más en los últimos 3 años. En el generador real: cond = (ejercio is not False); «no lo sé» cuenta como aplica.",
+      "bw11": "NUEVO: aplica con Kenntnisprüfung o si la vía está sin decidir; NO aplica si el cliente elige Gutachten (usar motivo_no_aplica).",
+      "bw16": "No aplica con Kenntnisprüfung ni con la vía sin decidir; aplica si el cliente elige Gutachten.",
+      "p3": "Aplica salvo que se sepa que NO ejerció 6 meses o más en los últimos 3 años. «No lo sé» cuenta como aplica.",
+      "b3": "NUEVO: sigue apareciendo como paso; si el cliente decide no pedir la Berufserlaubnis, él mismo lo marca como hecho (no se pone en no aplica).",
       "resto": "Siempre aplican en esta ruta."
     },
     "orden_de_los_pasos": "El orden del arreglo `pasos` es el orden en pantalla dentro de cada bloque.",
-    "plazo": "Los plazos son estimaciones de experiencia, salvo FSP (4–6 meses) y Kenntnisprüfung (8–10 meses), que son esperas orientativas publicadas por el RP."
+    "plazo": "Los plazos son estimaciones de experiencia, salvo FSP (4–6 meses) y Kenntnisprüfung (8–10 meses), que son esperas orientativas publicadas por el RP. El plazo de b1 (1–6 meses) viene de la asesoría de Freiburg, no del RP."
   },
   "portada": {
     "eyebrow": "Medical Network LATAM",
@@ -58,7 +60,7 @@
     {
       "bloque": 3,
       "titulo": "Los formularios y lo que caduca",
-      "subtitulo": "Lo que se firma, y los papeles con fecha de vencimiento: estos pueden ir después del sobre."
+      "subtitulo": "Lo que se firma va dentro del sobre: el Antrag y la Anlage 4. Solo el Good Standing, los antecedentes y el certificado médico pueden ir después."
     },
     {
       "bloque": 4,
@@ -135,7 +137,7 @@
       "aviso": null,
       "caduca": null,
       "no_aplica_estado": true,
-      "motivo_no_aplica": "Desde la reforma ya no es solo para países de habla árabe: hace falta si tu nombre aparece escrito de forma distinta en los documentos. Revisa que tus dos nombres y tus dos apellidos estén escritos igual en el pasaporte, el título, la habilitación y las traducciones. Si coinciden, no aplica."
+      "motivo_no_aplica": "Hace falta si tu nombre aparece escrito de forma distinta en los documentos (el RP lo pide en particular con nombres de países de habla árabe, pero vale para todos). Revisa que tus dos nombres y tus dos apellidos estén escritos igual en el pasaporte, el título, la habilitación y las traducciones. Si coinciden, no aplica."
     },
     {
       "codigo": "f1",
@@ -265,7 +267,7 @@
       "aviso": null,
       "caduca": null,
       "no_aplica_estado": false,
-      "motivo_no_aplica": null
+      "motivo_no_aplica": "No va si eliges el Gutachten: en ese caso mandas los Nr. 16 y 17 en su lugar."
     },
     {
       "codigo": "p3",
@@ -337,9 +339,9 @@
       "bloque": 5,
       "numero_oficial": "—",
       "titulo": "Acuse de recibo y carta para la visa",
-      "descripcion": "La FAQ del RP dice que el acuse de recibo llega dentro de un mes. Según la asesoría de Freiburg (no es la autoridad), a quien vive en el extranjero se lo mandan por e-mail, igual que la carta para la visa (§ 16d AufenthG) cuando el expediente está completo, y las esperas se alargaron algo con la reforma. En la secuencia que publica el RP para la Kenntnisprüfung no aparece un Defizitbescheid: lo que llevas a la embajada es esa carta. Ojo: la carta para la visa la confirman Freiburg y la Anlage 1 anterior; la Anlage 1 nueva ya no la menciona.",
+      "descripcion": "La FAQ del RP dice que el acuse de recibo llega dentro de un mes. Según la asesoría de Freiburg (no es la autoridad), a quien vive en el extranjero se lo mandan por e-mail, y el escrito para la visa (§ 16d AufenthG) se llama «Dokument 216»: confirma que tu reconocimiento está en curso, y el RP lo da recién después de revisar tus documentos. Freiburg calcula de 1 a 6 meses desde el acuse hasta tener un escrito que acepte la embajada. Para pedirlo se le escribe a la persona que lleva tu expediente (su correo viene en el acuse), y puede que no conteste. El acuse de recibo solo NO basta para la visa. Ojo: la Anlage 1 nueva ya no menciona este escrito.",
       "donde": "El Regierungspräsidium (por e-mail)",
-      "plazo": "1–3 meses",
+      "plazo": "1–6 meses",
       "aviso": "Pregunta en la embajada alemana en {pais} si aceptan la carta impresa desde el e-mail del RP. Freiburg no lo sabe y depende de cada embajada.",
       "caduca": null,
       "no_aplica_estado": false,
@@ -350,7 +352,7 @@
       "bloque": 5,
       "numero_oficial": "—",
       "titulo": "Fachsprachprüfung (FSP)",
-      "descripcion": "Examen de alemán médico, orientado al C1. Cuando el expediente está completo el RP te inscribe solo en la Landesärztekammer, que te propone fecha y te cobra 420 € antes. Espera orientativa del RP: 4 a 6 meses. Aceptan en su lugar una FSP aprobada en otro Bundesland, la FaMed (rendida después del 13/05/2024), telc Deutsch B2/C1 Medizin o la ÖÄK Sprachprüfung, PERO solo si el comprobante va dentro del sobre. Vale 3 años; el tiempo trabajado con Berufserlaubnis la alarga.",
+      "descripcion": "Examen de alemán médico, orientado al C1. Cuando el expediente está completo el RP te inscribe solo en la Landesärztekammer, que te pide la transferencia de los 420 € por adelantado y después te propone la fecha. Espera orientativa del RP: 4 a 6 meses. Aceptan en su lugar una FSP aprobada en otro Bundesland, la FaMed (rendida después del 13/05/2024), telc Deutsch B2/C1 Medizin o la ÖÄK Sprachprüfung, PERO solo si el comprobante va dentro del sobre. Vale 3 años; el tiempo trabajado con Berufserlaubnis la alarga.",
       "donde": "Landesärztekammer Baden-Württemberg",
       "plazo": "4–6 meses",
       "aviso": "El RP no mueve la fecha, tampoco para hacer un curso: prepárala desde ya, no cuando llegue la carta.",
@@ -363,7 +365,7 @@
       "bloque": 5,
       "numero_oficial": "18",
       "titulo": "Si la quieres: Berufserlaubnis para trabajar mientras tanto",
-      "descripcion": "Con la FSP aprobada y una Stellenzusage de un empleador de BW (Anlage 3) puedes pedirla en cualquier momento. Solo en BW, bajo supervisión, máximo 2 años por regla general, sin hacer la especialidad. Cuesta 250 € hasta un año y 350 € si es de más. Los tiempos de Berufserlaubnis de otros Bundesländer cuentan dentro de los dos años, y si no encuentras puesto el tiempo no se alarga.",
+      "descripcion": "Con la FSP aprobada y una Stellenzusage de un empleador de BW (Anlage 3) puedes pedirla en cualquier momento. Solo en BW, bajo supervisión de un médico con Approbation, sin guardias, noches ni fines de semana por tu cuenta, y sin hacer la especialidad. Máximo 2 años: los tiempos de Berufserlaubnis de otros Bundesländer cuentan dentro de esos dos años, y si no encuentras puesto el tiempo no se alarga. Ir más allá de 2 años es una excepción que hay que justificar y no está garantizada. Cuesta 250 € hasta un año y 350 € si es de más.",
       "donde": "La misma autoridad",
       "plazo": "1–2 meses",
       "aviso": "Es voluntaria: para la Approbation no hace falta. Si decides no pedirla, márcalo como hecho.",
@@ -376,10 +378,10 @@
       "bloque": 5,
       "numero_oficial": "—",
       "titulo": "Kenntnisprüfung",
-      "descripcion": "Aprobada la FSP, el RP te inscribe automáticamente en la Landesärztekammer. Espera orientativa: 8 a 10 meses. Es en alemán, de un solo día: presentación de un paciente con examen e informe escrito, y conversación oral de 60 a 90 minutos. Materias: Medicina Interna y Cirugía, más urgencias, farmacología clínica, imagen, radioprotección, marco legal del ejercicio y comunicación con el paciente, la familia y otros profesionales. 1.100 € por intento, 3 intentos en total. Aprobada, el RP te pide el Führungszeugnis alemán (Nr. 14) y, si está todo, concede la Approbation.",
+      "descripcion": "Aprobada la FSP, el RP te inscribe automáticamente en la Landesärztekammer. Espera orientativa: 8 a 10 meses. Es en alemán, de un solo día: parte clínico-práctica con presentación de un paciente y conversación oral de 60 a 90 minutos, más el tiempo para explorar al paciente y escribir su informe (anamnesis, diagnóstico, pronóstico, plan y epicrisis). Materias: Medicina Interna y Cirugía, más urgencias, farmacología clínica, imagen, radioprotección, marco legal del ejercicio y comunicación con el paciente, la familia y otros profesionales. 1.100 € por intento, 3 intentos en total. Aprobada, el RP te pide el Führungszeugnis alemán (Nr. 14) y, si está todo, concede la Approbation.",
       "donde": "Landesärztekammer Baden-Württemberg",
       "plazo": "8–10 meses",
-      "aviso": "La fecha no se mueve y la citación llega con poco margen: hay que estar {genero:listo|lista} antes de que llegue la carta. Si no te presentas sin un motivo importante, cuenta como intento.",
+      "aviso": "La fecha no se mueve, tampoco para hacer un curso, y la citación oficial puede llegar solo 5 días antes: hay que estar {genero:listo|lista} antes de que llegue la carta. Si te enfermas el día del examen, manda enseguida a la Kammer un certificado con el diagnóstico exacto y cómo te impide rendir.",
       "caduca": null,
       "no_aplica_estado": false,
       "motivo_no_aplica": null
@@ -402,7 +404,7 @@
       "bloque": 5,
       "numero_oficial": "—",
       "titulo": "Recibir la Approbation en una dirección de Alemania",
-      "descripcion": "El certificado de Approbation se manda, en principio, solo a una dirección en Alemania (lo dice el Antrag). La duración media de los procedimientos terminados el año pasado en BW fue de alrededor de TRES AÑOS: es un dato del RP, no una promesa.",
+      "descripcion": "El certificado de Approbation se manda, en principio, solo a una dirección en Alemania (lo dice el Antrag).",
       "donde": "—",
       "plazo": "—",
       "aviso": null,
@@ -486,27 +488,26 @@
         "Autoridad": "LAfG BW, Regierungspräsidium Stuttgart (Referat 98)",
         "Dirección de envío": "Regierungspräsidium Stuttgart, Referat 98, Ruppmannstraße 21, 70565 Stuttgart",
         "Contacto": "solo por su formulario web; no publican correo directo",
-        "Tasa de la FSP": "420 € (la cobra la Landesärztekammer)",
+        "Tasa de la FSP": "420 € por adelantado (la cobra la Landesärztekammer)",
         "Tasa de la Kenntnisprüfung": "1.100 € por intento (la cobra la Landesärztekammer)",
         "Tasa de la Approbation": "450 €",
-        "Tasa de la Berufserlaubnis": "250 € hasta un año · 350 € si es de más de un año",
-        "Duración media (oficial, año pasado)": "alrededor de 3 años"
+        "Tasa de la Berufserlaubnis": "250 € hasta un año · 350 € si es de más de un año"
       },
       "otros_costos": "Rechazo de la solicitud: hasta 400 € según el estado; por documentos incompletos tras el plazo de 3 meses, 100 €. Retirarla: hasta 200 €. Gutachten, solo si lo pides: hasta 2.500 €, con anticipo de hasta 2.000 €. Traducciones y cursos de alemán van por tu cuenta.",
       "contacto": "No atienden expedientes por teléfono: el contacto es por el formulario web del RP. Una sola oficina para todo el Land, aunque haya cuatro Regierungspräsidien."
     },
     "fuentes": {
       "titulo": "De dónde sale cada dato",
-      "oficial": "La lista de documentos y sus números, las caducidades, las tasas, las esperas orientativas (FSP 4 a 6 meses, Kenntnisprüfung 8 a 10, Gutachten hasta 15) y la duración media, que publica el propio RP.",
+      "oficial": "La lista de documentos y sus números, las caducidades, las tasas y las esperas orientativas (FSP 4 a 6 meses, Kenntnisprüfung 8 a 10, Gutachten hasta 15), que publica el propio RP.",
       "estimacion": "Los demás «plazo estimado» de esta lista. Lo que viene de la asesoría de Freiburg está dicho así en el texto.",
       "documentos": [
         "Antrag del Regierungspräsidium Stuttgart, Stand 01/11/2026 (lista de documentos Nr. 1 a 18, páginas 6 a 8)",
         "Anlage 1 y Anlage 6, Stand 29/10/2026",
         "Anlagen 2 a 5 (sin cambios con la reforma)",
         "Página de Medicina, FAQ y página de FSP del RP Stuttgart",
-        "FICHA BADEN-WUERTTEMBERG en Drive (versión del 09/11/2026, recomprobada el 18/11/2026)"
+        "FICHA BADEN-WUERTTEMBERG en Drive (versión del 09/11/2026, recomprobada el 18/11 y el 21/11/2026, con la respuesta de la asesoría de Freiburg del 03/12/2026)"
       ],
-      "fecha_de_version": "Antrag del 01/11/2026 y Anlage 1 y 6 del 29/10/2026, comprobados contra la web del Regierungspräsidium Stuttgart el 18/11/2026",
+      "fecha_de_version": "Antrag del 01/11/2026 y Anlage 1 y 6 del 29/10/2026, comprobados contra la web del Regierungspräsidium Stuttgart el 21/11/2026",
       "consejo": "Antes de enviar, baja el Antrag otra vez de la web del RP por si cambió."
     },
     "pie": "Medical Network LATAM · La lista de documentos es la del Antrag de LAfG BW, Regierungspräsidium Stuttgart (Referat 98). Los plazos estimados son de experiencia, no promesas. La autoridad se reserva el derecho de pedir documentos adicionales."
