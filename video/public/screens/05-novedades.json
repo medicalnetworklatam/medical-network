@@ -2,7 +2,7 @@
   "image": "screens/05-novedades.png",
   "address": "medicalnetworklatam.com/novedades",
   "width": 1440,
-  "height": 2431,
+  "height": 2457,
   "scale": 2,
   "menu": {
     "image": "screens/05-novedades-menu.png",
@@ -47,7 +47,7 @@
     "bwTitle": {
       "x": 633.5,
       "y": 1128.1,
-      "width": 479.4,
+      "width": 479.6,
       "height": 80
     },
     "mosaic": {

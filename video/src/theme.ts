@@ -1,8 +1,8 @@
 import { continueRender, delayRender } from 'remotion'
-import albert400 from '../../src/assets/fonts/albert-sans-latin-400-normal.woff2'
-import albert500 from '../../src/assets/fonts/albert-sans-latin-500-normal.woff2'
-import albert600 from '../../src/assets/fonts/albert-sans-latin-600-normal.woff2'
-import albert700 from '../../src/assets/fonts/albert-sans-latin-700-normal.woff2'
+import albert400 from './assets/fonts/albert-sans-latin-400-normal.woff2'
+import albert500 from './assets/fonts/albert-sans-latin-500-normal.woff2'
+import albert600 from './assets/fonts/albert-sans-latin-600-normal.woff2'
+import albert700 from './assets/fonts/albert-sans-latin-700-normal.woff2'
 
 /* The video's look: the home page's teal and cream.
 
@@ -21,8 +21,7 @@ export const COLORS = {
   black: '#000', // --home-black
 }
 
-/** Albert Sans, the home page's font, from the site's own files
-    (src/assets/fonts, SIL Open Font License) */
+/** Albert Sans, kept in this project's assets (SIL Open Font License). */
 export const FONT = '"Albert Sans", system-ui, sans-serif'
 
 const waitForFonts = delayRender('Loading Albert Sans')
