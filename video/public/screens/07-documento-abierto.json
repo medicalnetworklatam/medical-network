@@ -1,0 +1,17 @@
+{
+  "image": "screens/07-documento-abierto.png",
+  "address": "Plan de trabajo – Lucía Andrade.pdf",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "page": {
+      "x": 422.5,
+      "y": 76,
+      "width": 595,
+      "height": 841.5
+    }
+  },
+  "menuBoxes": {}
+}

@@ -1,0 +1,17 @@
+{
+  "image": "screens/06-dudas.png",
+  "address": "medicalnetworklatam.com/expediente/dudas",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "box": {
+      "x": 391,
+      "y": 458.3,
+      "width": 958,
+      "height": 240
+    }
+  },
+  "menuBoxes": {}
+}

@@ -1,0 +1,35 @@
+{
+  "image": "screens/01-entrar.png",
+  "address": "medicalnetworklatam.com/iniciar-sesion",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "email": {
+      "x": 777.6,
+      "y": 280.9,
+      "width": 542.4,
+      "height": 77.6
+    },
+    "password": {
+      "x": 777.6,
+      "y": 415.5,
+      "width": 542.4,
+      "height": 77.6
+    },
+    "forgot": {
+      "x": 777.6,
+      "y": 618.1,
+      "width": 203.5,
+      "height": 44
+    },
+    "submit": {
+      "x": 777.6,
+      "y": 538.1,
+      "width": 542.4,
+      "height": 56
+    }
+  },
+  "menuBoxes": {}
+}

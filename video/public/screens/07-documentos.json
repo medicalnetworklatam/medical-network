@@ -1,0 +1,35 @@
+{
+  "image": "screens/07-documentos.png",
+  "address": "medicalnetworklatam.com/documentos",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "grid": {
+      "x": 390,
+      "y": 281,
+      "width": 960,
+      "height": 261.6
+    },
+    "first": {
+      "x": 390,
+      "y": 281,
+      "width": 225,
+      "height": 261.6
+    },
+    "second": {
+      "x": 635,
+      "y": 281,
+      "width": 225,
+      "height": 261.6
+    },
+    "rowDocumentos": {
+      "x": 0,
+      "y": 217.4,
+      "width": 300,
+      "height": 56
+    }
+  },
+  "menuBoxes": {}
+}

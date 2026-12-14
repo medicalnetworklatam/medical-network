@@ -1,0 +1,35 @@
+{
+  "image": "screens/04-estado-elegido.png",
+  "address": "medicalnetworklatam.com/estados",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "bw": {
+      "x": 615.5,
+      "y": 559.2,
+      "width": 108.1,
+      "height": 121.5
+    },
+    "map": {
+      "x": 567.8,
+      "y": 281.7,
+      "width": 304.4,
+      "height": 412.9
+    },
+    "search": {
+      "x": 460,
+      "y": 204.2,
+      "width": 520,
+      "height": 52
+    },
+    "next": {
+      "x": 717.3,
+      "y": 721.2,
+      "width": 173.4,
+      "height": 56
+    }
+  },
+  "menuBoxes": {}
+}

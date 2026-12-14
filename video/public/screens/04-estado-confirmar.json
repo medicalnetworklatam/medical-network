@@ -1,0 +1,29 @@
+{
+  "image": "screens/04-estado-confirmar.png",
+  "address": "medicalnetworklatam.com/estados",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "dialog": {
+      "x": 490,
+      "y": 354.9,
+      "width": 460,
+      "height": 190.2
+    },
+    "question": {
+      "x": 519,
+      "y": 383.9,
+      "width": 402,
+      "height": 52.2
+    },
+    "confirm": {
+      "x": 707.4,
+      "y": 460.1,
+      "width": 213.6,
+      "height": 56
+    }
+  },
+  "menuBoxes": {}
+}

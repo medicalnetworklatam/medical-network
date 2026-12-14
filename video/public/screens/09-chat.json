@@ -1,0 +1,41 @@
+{
+  "image": "screens/09-chat.png",
+  "address": "medicalnetworklatam.com/chat",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "rowChat": {
+      "x": 0,
+      "y": 329.4,
+      "width": 300,
+      "height": 56
+    },
+    "messages": {
+      "x": 300,
+      "y": 103.7,
+      "width": 1140,
+      "height": 721.7
+    },
+    "staffTag": {
+      "x": 479.4,
+      "y": 503.7,
+      "width": 95.3,
+      "height": 21.2
+    },
+    "staffMessage": {
+      "x": 390,
+      "y": 530.9,
+      "width": 672,
+      "height": 88.8
+    },
+    "composer": {
+      "x": 390,
+      "y": 838,
+      "width": 841,
+      "height": 50
+    }
+  },
+  "menuBoxes": {}
+}

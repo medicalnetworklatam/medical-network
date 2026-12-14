@@ -1,0 +1,59 @@
+{
+  "image": "screens/06-expediente.png",
+  "address": "medicalnetworklatam.com/expediente",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "rowExpediente": {
+      "x": 0,
+      "y": 161.4,
+      "width": 300,
+      "height": 56
+    },
+    "dot": {
+      "x": 153.3,
+      "y": 182.9,
+      "width": 12,
+      "height": 12
+    },
+    "header": {
+      "x": 391,
+      "y": 369.1,
+      "width": 958,
+      "height": 51.4
+    },
+    "now": {
+      "x": 353.6,
+      "y": 524.8,
+      "width": 515.9,
+      "height": 174.1
+    },
+    "progress": {
+      "x": 870.5,
+      "y": 524.8,
+      "width": 515.9,
+      "height": 174.1
+    },
+    "milestones": {
+      "x": 353.6,
+      "y": 699.9,
+      "width": 1032.9,
+      "height": 185.1
+    },
+    "tabs": {
+      "x": 353.6,
+      "y": 249,
+      "width": 1032.9,
+      "height": 53
+    },
+    "tabBlock1": {
+      "x": 459.4,
+      "y": 249,
+      "width": 118.5,
+      "height": 52
+    }
+  },
+  "menuBoxes": {}
+}
