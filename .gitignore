@@ -27,3 +27,11 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# The intro video (video/): its own packages, the site built for the
+# screenshots, the rendered video, and Ivan's voice recordings, which are
+# never committed (the repository is public)
+video/node_modules
+video/.site
+video/out
+video/public/voz

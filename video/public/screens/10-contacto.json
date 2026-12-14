@@ -1,0 +1,29 @@
+{
+  "image": "screens/10-contacto.png",
+  "address": "medicalnetworklatam.com/contacto",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "rowContacto": {
+      "x": 0,
+      "y": 780,
+      "width": 300,
+      "height": 56
+    },
+    "whatsapp": {
+      "x": 390,
+      "y": 471.1,
+      "width": 256.7,
+      "height": 48
+    },
+    "email": {
+      "x": 907.9,
+      "y": 415.3,
+      "width": 442.1,
+      "height": 76
+    }
+  },
+  "menuBoxes": {}
+}

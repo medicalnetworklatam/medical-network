@@ -106,6 +106,11 @@ Every screen uses one look (DECISIONS.md, "Changes on 18 Nov 2026"), first built
   - On phones the "Siguiente" actions sit under the map, not stuck to the bottom of the screen, so they never cover the map.
 - **Saving the choice:** in the mock-up, chosen states were saved only in the browser (`localStorage`). In the app: one Bundesland per user, chosen once on the map, saved to the account.
 
+## The intro video (video/)
+- `video/` is a separate project for the intro video (DECISIONS.md, "Changes on 14 Dec 2026: how the intro video is made"), with its own `package.json`, lockfile and `README.md` (Remotion 4.0.549 and Playwright 1.63.0, pinned). **The site never uses it:** its build, tests, `tsconfig` and `_headers` don't include it, `npm run lint` ignores it (`.oxlintrc.json`), and Cloudflare builds only the site.
+- `GUION.md` is the script, word for word (subtitles and placeholder lengths are read from it). `npm run screenshots` (inside `video/`) builds the site into `video/.site/` with a fake Supabase address and photographs the pages Lucía Andrade (made-up client) sees, with every database answer made up inside the script (`video/scripts/fake/`): it never reaches the real project and needs no key. The screenshots and the boxes of the highlighted elements are committed in `video/public/screens/`. `npm run studio`, `npm run stills`, `npm run render` (makes `video/out/intro.mp4`).
+- Not committed (`.gitignore`): `video/node_modules`, `video/.site`, `video/out`, and the voice files in `video/public/voz/` (`escena-NN.m4a|mp3|wav`; a scene with one lasts as long as the recording).
+
 ## Commands and checks
 - Commands (run them in the project folder; they need Node.js 22, see `.node-version`):
   - `npm install`: downloads the tools listed in `package.json` into `node_modules/`. Run it after cloning, and after a `git pull` that changed `package.json`.

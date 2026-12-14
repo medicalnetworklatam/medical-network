@@ -1,0 +1,31 @@
+{
+  "image": "screens/08-curriculum-sin-huecos.png",
+  "address": "medicalnetworklatam.com/curriculum/2",
+  "width": 1440,
+  "height": 7110,
+  "scale": 2,
+  "menu": {
+    "image": "screens/08-curriculum-sin-huecos-menu.png",
+    "box": {
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 900
+    }
+  },
+  "boxes": {
+    "steps": {
+      "x": 491,
+      "y": 336.2,
+      "width": 758,
+      "height": 74.8
+    },
+    "check": {
+      "x": 491,
+      "y": 6697.4,
+      "width": 758,
+      "height": 112
+    }
+  },
+  "menuBoxes": {}
+}

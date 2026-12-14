@@ -1,0 +1,41 @@
+{
+  "image": "screens/03-perfil.png",
+  "address": "medicalnetworklatam.com/perfil",
+  "width": 1440,
+  "height": 900,
+  "scale": 2,
+  "menu": null,
+  "boxes": {
+    "first": {
+      "x": 777.6,
+      "y": 310.6,
+      "width": 542.4,
+      "height": 77.6
+    },
+    "last": {
+      "x": 777.6,
+      "y": 445.2,
+      "width": 542.4,
+      "height": 77.6
+    },
+    "preview": {
+      "x": 777.6,
+      "y": 561.8,
+      "width": 542.4,
+      "height": 96
+    },
+    "save": {
+      "x": 777.6,
+      "y": 681.8,
+      "width": 542.4,
+      "height": 56
+    },
+    "title": {
+      "x": 120,
+      "y": 670.7,
+      "width": 562.6,
+      "height": 157.3
+    }
+  },
+  "menuBoxes": {}
+}

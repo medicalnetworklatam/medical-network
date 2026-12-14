@@ -1,0 +1,122 @@
+{
+  "image": "screens/05-novedades.png",
+  "address": "medicalnetworklatam.com/novedades",
+  "width": 1440,
+  "height": 2431,
+  "scale": 2,
+  "menu": {
+    "image": "screens/05-novedades-menu.png",
+    "box": {
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 900
+    }
+  },
+  "boxes": {
+    "title": {
+      "x": 390,
+      "y": 80,
+      "width": 960,
+      "height": 248.5
+    },
+    "pinned": {
+      "x": 390,
+      "y": 407.3,
+      "width": 960,
+      "height": 640
+    },
+    "pinnedChip": {
+      "x": 416.9,
+      "y": 538.9,
+      "width": 62.8,
+      "height": 24.8
+    },
+    "bwPost": {
+      "x": 390,
+      "y": 1099.1,
+      "width": 960,
+      "height": 700.4
+    },
+    "bwDate": {
+      "x": 391,
+      "y": 1100.1,
+      "width": 208,
+      "height": 698.4
+    },
+    "bwTitle": {
+      "x": 633.5,
+      "y": 1128.1,
+      "width": 479.4,
+      "height": 80
+    },
+    "mosaic": {
+      "x": 633.5,
+      "y": 1344.1,
+      "width": 680.9,
+      "height": 383
+    },
+    "generalPost": {
+      "x": 390,
+      "y": 1851.3,
+      "width": 960,
+      "height": 241
+    },
+    "generalDate": {
+      "x": 391,
+      "y": 1852.3,
+      "width": 208,
+      "height": 239
+    }
+  },
+  "menuBoxes": {
+    "menu": {
+      "x": 0,
+      "y": 105.4,
+      "width": 300,
+      "height": 794.6
+    },
+    "rowNovedades": {
+      "x": 0,
+      "y": 105.4,
+      "width": 300,
+      "height": 56
+    },
+    "rowExpediente": {
+      "x": 0,
+      "y": 161.4,
+      "width": 300,
+      "height": 56
+    },
+    "rowDocumentos": {
+      "x": 0,
+      "y": 217.4,
+      "width": 300,
+      "height": 56
+    },
+    "rowCurriculum": {
+      "x": 0,
+      "y": 273.4,
+      "width": 300,
+      "height": 56
+    },
+    "rowChat": {
+      "x": 0,
+      "y": 329.4,
+      "width": 300,
+      "height": 56
+    },
+    "calendar": {
+      "x": 0,
+      "y": 385.4,
+      "width": 300,
+      "height": 394.6
+    },
+    "rowContacto": {
+      "x": 0,
+      "y": 780,
+      "width": 300,
+      "height": 56
+    }
+  }
+}

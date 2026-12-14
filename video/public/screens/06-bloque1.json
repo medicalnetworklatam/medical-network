@@ -1,0 +1,74 @@
+{
+  "image": "screens/06-bloque1.png",
+  "address": "medicalnetworklatam.com/expediente/1",
+  "width": 1440,
+  "height": 4243,
+  "scale": 2,
+  "menu": {
+    "image": "screens/06-bloque1-menu.png",
+    "box": {
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 900
+    }
+  },
+  "boxes": {
+    "step1": {
+      "x": 353.6,
+      "y": 491.8,
+      "width": 1032.9,
+      "height": 457.1
+    },
+    "step1Where": {
+      "x": 455,
+      "y": 725.4,
+      "width": 894,
+      "height": 69.3
+    },
+    "noAplica": {
+      "x": 353.6,
+      "y": 1699.9,
+      "width": 1032.9,
+      "height": 237.2
+    },
+    "noAplicaTag": {
+      "x": 455,
+      "y": 1768,
+      "width": 85.8,
+      "height": 21.2
+    },
+    "habil": {
+      "x": 353.6,
+      "y": 3184.7,
+      "width": 1032.9,
+      "height": 464.4
+    },
+    "habilCheck": {
+      "x": 447,
+      "y": 3198.7,
+      "width": 44,
+      "height": 44
+    },
+    "note": {
+      "x": 455,
+      "y": 3531.5,
+      "width": 738.4,
+      "height": 92.6
+    }
+  },
+  "menuBoxes": {
+    "rowExpediente": {
+      "x": 0,
+      "y": 161.4,
+      "width": 300,
+      "height": 56
+    },
+    "dot": {
+      "x": 153.3,
+      "y": 182.9,
+      "width": 12,
+      "height": 12
+    }
+  }
+}
