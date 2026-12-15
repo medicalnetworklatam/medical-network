@@ -13,7 +13,7 @@ import { dataErrorMessage } from '../lib/dataErrors.ts'
 import { linkify } from '../lib/linkify.tsx'
 import { cameFromList } from '../lib/listScroll.ts'
 import {
-  altText, bucketOf, sortAttachments, videoLabel, ATTACHMENT_COLUMNS, BUCKET, LINK_SECONDS, VIDEO_BUCKET,
+  altText, bucketOf, downloadUrl, fileRuns, sortAttachments, videoLabel, ATTACHMENT_COLUMNS, BUCKET, LINK_SECONDS, VIDEO_BUCKET,
   type Attachment,
 } from '../lib/newsFiles.ts'
 import styles from './Novedades.module.css'
@@ -204,16 +204,17 @@ export default function NovedadPost() {
 }
 
 /** One signed link (valid 1 hour) for each of this post's files: ONE
-    request for the full photos, the PDFs and the videos' preview frames
-    (bucket news-files, migration 12: the player's poster), and one for the
+    request for the full photos, the PDFs, the PDFs' first pages (their
+    cards' pictures) and the videos' preview frames (bucket news-files,
+    migration 12: the player's poster), and one for the
     videos (bucket news-videos, migration 9), sent together. The storage
     service makes a link only for a file the reader may read (migrations 5,
     9 and 12). If a request fails, the post is still shown and each of its
     files says it couldn't be loaded (a video without its poster still
-    plays). */
+    plays, a PDF without its picture shows the dark "PDF" square). */
 async function fileLinks(client: NonNullable<typeof supabase>, post: NewsPost): Promise<Links> {
   const files = post.news_attachments ?? []
-  const posters = files.flatMap((a) => (a.kind === 'video' && a.thumb_path ? [a.thumb_path] : []))
+  const posters = files.flatMap((a) => (a.kind !== 'image' && a.thumb_path ? [a.thumb_path] : []))
   const inBucket = (bucket: string) => [
     ...files.filter((a) => bucketOf(a.kind) === bucket).map((a) => a.path),
     ...(bucket === BUCKET ? posters : []),
@@ -240,7 +241,8 @@ async function fileLinks(client: NonNullable<typeof supabase>, post: NewsPost): 
     one cell, the title (the page's heading), the full text and the files in
     the other. Title and body are plain text only (never HTML); web
     addresses in the body become links (linkify, built as React elements).
-    The files come after the text, in the admin's order. */
+    The files come after the text, in the admin's order; PDFs next to each
+    other in that order share one wrapping row of small cards (fileRuns). */
 function FullPost({ post, readerState, links }: {
   post: NewsPost
   /** The reader's own Bundesland, for the colour of the date cell */
@@ -248,7 +250,7 @@ function FullPost({ post, readerState, links }: {
   links: Links
 }) {
   const text = useMemo(() => linkify(post.body), [post.body])
-  const files = useMemo(() => sortAttachments(post.news_attachments ?? []), [post.news_attachments])
+  const runs = useMemo(() => fileRuns(sortAttachments(post.news_attachments ?? [])), [post.news_attachments])
   return (
     <article className={styles.post}>
       <NewsMeta publishedAt={post.published_at} state={post.state} readerState={readerState} pinned={post.pinned === true} />
@@ -256,13 +258,22 @@ function FullPost({ post, readerState, links }: {
         {/* Line breaks kept by CSS */}
         <h1 className={styles.postTitle}>{post.title}</h1>
         {post.body && <p className={styles.postText}>{text}</p>}
-        {files.length > 0 && (
+        {runs.length > 0 && (
           <div className={styles.postFiles}>
-            {files.map((file) => (
+            {runs.map((run) => run.kind === 'one' ? (
               <PostFile
-                key={file.id} file={file} url={links[file.path]} title={post.title}
-                poster={file.kind === 'video' && file.thumb_path ? links[file.thumb_path] : undefined}
+                key={run.file.id} file={run.file} url={links[run.file.path]} title={post.title}
+                poster={run.file.kind === 'video' && run.file.thumb_path ? links[run.file.thumb_path] : undefined}
               />
+            ) : (
+              <div key={run.files[0].id} className={styles.pdfRow}>
+                {run.files.map((file) => (
+                  <PostFile
+                    key={file.id} file={file} url={links[file.path]} title={post.title}
+                    poster={file.thumb_path ? links[file.thumb_path] : undefined}
+                  />
+                ))}
+              </div>
             ))}
           </div>
         )}
@@ -277,12 +288,12 @@ function FullPost({ post, readerState, links }: {
       (design-hero/DESIGN-RULES.md); tapping it opens it full size
     - a video: the browser's own player (VideoFile), with its preview frame
       as the poster when it has one
-    - a PDF: a row with its name and "Abrir PDF" */
+    - a PDF: a small card (PdfCard) */
 function PostFile({ file, url, title, poster }: {
   file: Attachment
   url: string | undefined
   title: string
-  /** A video's preview frame (signed link), shown before it plays */
+  /** A video's preview frame, or a PDF's first page (signed link) */
   poster?: string
 }) {
   if (!url) {
@@ -304,14 +315,42 @@ function PostFile({ file, url, title, poster }: {
     )
   }
   if (file.kind === 'video') return <VideoFile url={url} title={title} poster={poster} />
+  return <PdfCard name={file.file_name} url={url} picture={poster} />
+}
+
+/** A PDF as a small card (DECISIONS.md, 15 Dec 2026, late night): on top a
+    square picture of the top of its first page with the "PDF" chip (or,
+    without a preview or when the picture doesn't load, the dark "PDF"
+    square), then its name (plain text, at most 2 lines on screen). The
+    picture and the name are one link that opens the PDF in a new tab;
+    "Descargar", a second link next to it (never inside it), saves the file
+    under its real name, from the same signed link (downloadUrl). */
+function PdfCard({ name, url, picture }: { name: string; url: string; picture?: string }) {
+  const [broken, setBroken] = useState(false)
+  const showPicture = picture !== undefined && !broken
   return (
-    <a className={styles.pdf} href={url} target="_blank" rel="noopener noreferrer">
-      <span className={styles.pdfKind} aria-hidden="true">PDF</span>
-      <span className={styles.pdfName}>{file.file_name}</span>
-      <span className={styles.pdfOpen}>
-        Abrir PDF<span className="sr-only"> (se abre en una pestaña nueva)</span>
-      </span>
-    </a>
+    <div className={styles.pdfCard}>
+      <a className={styles.pdfCardOpen} href={url} target="_blank" rel="noopener noreferrer">
+        <span className={styles.pdfCardPicture + (showPicture ? '' : ' ' + styles.isEmpty)}>
+          {showPicture ? (
+            <>
+              <img
+                className={styles.pdfCardImg} src={picture} alt="" loading="lazy" decoding="async"
+                onError={() => setBroken(true)}
+              />
+              <span className={styles.tileMark} aria-hidden="true">PDF</span>
+            </>
+          ) : (
+            <span aria-hidden="true">PDF</span>
+          )}
+        </span>
+        <span className={styles.pdfCardName}>{name}</span>
+        <span className="sr-only"> (se abre en una pestaña nueva)</span>
+      </a>
+      <a className={styles.pdfCardDownload} href={downloadUrl(url, name)}>
+        Descargar<span className="sr-only"> {name}</span>
+      </a>
+    </div>
   )
 }
 

@@ -426,3 +426,44 @@ export async function prepareFile(file: File): Promise<{ ok: true; file: Prepare
   if (!thumb || thumb.type !== 'image/jpeg') return { ok: false, error: PHOTO_UNREADABLE }
   return { ok: true, file: { blob, kind: 'image', ext: made.ext, contentType: blob.type, thumb } }
 }
+
+/* ------------------------------------------------------------------
+   The full post's PDFs as small cards (DECISIONS.md, 15 Dec 2026, late
+   night)
+------------------------------------------------------------------- */
+
+/** A post's files, in the admin's order, cut into runs: PDFs that come
+    next to each other in that order share one run (one wrapping row of
+    cards); every photo and video is a run of its own, at full width. */
+export type FileRun<T> =
+  | { kind: 'pdfs'; files: T[] }
+  | { kind: 'one'; file: T }
+
+export function fileRuns<T extends Pick<Attachment, 'kind'>>(files: readonly T[]): FileRun<T>[] {
+  const runs: FileRun<T>[] = []
+  for (const file of files) {
+    const last = runs[runs.length - 1]
+    if (file.kind !== 'pdf') runs.push({ kind: 'one', file })
+    else if (last?.kind === 'pdfs') last.files.push(file)
+    else runs.push({ kind: 'pdfs', files: [file] })
+  }
+  return runs
+}
+
+/** The same signed link, as a download under the file's real name: the
+    storage service's own "download" option (the parameter storage-js adds
+    for `download: '<name>'`), added here so no second request is needed.
+    The name is encoded once with encodeURIComponent, so spaces, accents,
+    "ü", "&", "#" and "+" reach the storage service unchanged (storage-js
+    itself encodes it twice). An existing "download" parameter is replaced;
+    the link's own parameters (the token) are kept exactly as they are. */
+export function downloadUrl(signedUrl: string, fileName: string): string {
+  const hash = signedUrl.indexOf('#')
+  const base = hash === -1 ? signedUrl : signedUrl.slice(0, hash)
+  const query = base.indexOf('?')
+  const path = query === -1 ? base : base.slice(0, query)
+  const kept = query === -1 ? [] : base.slice(query + 1).split('&')
+    .filter((part) => part !== '' && part !== 'download' && !part.startsWith('download='))
+  kept.push('download=' + encodeURIComponent(fileName))
+  return path + '?' + kept.join('&')
+}

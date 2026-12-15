@@ -533,57 +533,127 @@
   outline-offset: 3px;
 }
 
-/* A PDF: one ruled row, "PDF" | its name | "ABRIR PDF" */
-.pdf {
+/* PDFs next to each other in the admin's order: one row of small cards
+   that wraps (DECISIONS.md, 15 Dec 2026, late night). A card is 220px
+   wide, never wider than the cell; on phones two share a row when they
+   fit at 140px or more, else one per row at that small size, on the left.
+   The row takes the cell's width (it measures it: cqi). */
+.pdf-row {
+  container-type: inline-size;
+  align-self: stretch;
   display: flex;
-  align-items: stretch;
-  width: 100%;
-  min-height: 52px;
-  border: 1px solid var(--accent);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* One PDF card: rounded corners (only these cards: an exception to the
+   square corners of the client pages), everything clipped to them, a thin
+   line around it, no shadow. Hover as on the Mis documentos cards. */
+.pdf-card {
+  display: flex;
+  flex-direction: column;
+  width: clamp(140px, calc((100cqi - 12px) / 2), 220px);
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--accent);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.pdf-card:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--ink));
+}
+/* A PDF whose own link failed: today's notice, across the row */
+.pdf-row > .file-missing { flex: 1 1 100%; }
+/* The picture and the name: one link (opens the PDF in a new tab) */
+.pdf-card-open {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   color: inherit;
   text-decoration: none;
 }
-.pdf-kind {
-  flex: 0 0 auto;
+/* A clear ring in the text colour around the whole card (the card clips
+   what is inside it). Browsers without :has get a ring inside the link. */
+.pdf-card-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+@supports selector(:has(a)) {
+  .pdf-card-open:focus-visible { outline: none; }
+  .pdf-card:has(.pdf-card-open:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+/* The square picture: the top of the first page (its heading shows), with
+   the "PDF" chip in the corner, as in the mosaic (.tile-mark measures the
+   picture: cqi) */
+.pdf-card-picture {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 700;
+  line-height: 1;
+}
+.pdf-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+/* No preview, or it didn't load: the dark square with "PDF" */
+.pdf-card-picture.is-empty {
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  justify-content: center;
   background: var(--accent);
   color: var(--ink);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .16em;
+  font-size: 15px;
+  letter-spacing: .12em;
 }
-.pdf-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  align-self: center;
-  padding: 10px 14px;
-  font-size: 16px;
+/* The name: at most 2 lines on screen, then "…" (screen readers hear it
+   whole); long words break */
+.pdf-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 12px 14px;
+  font-size: 15px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.pdf-open {
-  flex: 0 0 auto;
+/* "DESCARGAR": a second link at the bottom, across the card */
+.pdf-card-download {
   display: flex;
   align-items: center;
-  padding: 0 14px;
-  border-left: 1px solid var(--rule);
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-top: 1px solid var(--rule);
+  color: inherit;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
-  white-space: nowrap;
+  text-decoration: none;
   transition: background-color .15s ease, color .15s ease;
 }
-.pdf:hover .pdf-open {
+.pdf-card-download:hover {
   background: var(--accent);
   color: var(--ink);
 }
-.pdf:focus-visible {
+.pdf-card-download:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: -4px;
 }
+.pdf-card-download:hover:focus-visible { outline-color: var(--ink); }
 
 /* A file that couldn't get its link: a ruled notice */
 .file-missing {
@@ -705,13 +775,12 @@
   .post-text { font-size: 16px; line-height: 1.55; }
   .preview-text { font-size: 16px; --line: 1.55em; }
   .post-files { gap: 12px; }
-  .pdf-name { font-size: 15px; padding: 10px 12px; }
-  .pdf-open { padding: 0 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .message-btn,
-  .pdf-open,
+  .pdf-card,
+  .pdf-card-download,
   .video-open,
   .back-link { transition: none; }
 }
