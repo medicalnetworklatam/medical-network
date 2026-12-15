@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { Link } from 'react-router'
+import { useLayoutEffect, useRef } from 'react'
+import { Link, useNavigationType } from 'react-router'
 import { usePageChrome } from './home/callBar.ts'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import home from './Home.module.css'
@@ -13,6 +13,13 @@ export default function Impressum() {
   usePageTitle('Impressum · Medical Network LATAM')
   const headerRef = useRef<HTMLElement>(null)
   usePageChrome(headerRef)
+
+  /* Reached by a link: open at the top, instantly (the home page sets
+     smooth scrolling). Back and Forward ('POP') keep the browser's place. */
+  const navigationType = useNavigationType()
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [navigationType])
 
   return (
     <div className={home.page}>

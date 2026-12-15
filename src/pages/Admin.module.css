@@ -1248,3 +1248,7 @@ legend.label { margin-bottom: 8px; padding: 0; }
   font-size: 13px;
 }
 .legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* never on paper (the diagnostic's "Guardar PDF" prints only its report) */
+@media print {
+  .legal { display: none; }
+}
