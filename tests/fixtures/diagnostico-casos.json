@@ -1,0 +1,1728 @@
+{
+  "generado": "2026-12-15",
+  "hoy_usado": "2026-12-15",
+  "nota": "Personas inventadas. Resultados sacados ejecutando el código de diagnostico.html (funciones analizar y calcularCapital) en Node, con «hoy» fijo en el 15/12/2026. Las fechas «aprox.» usan la misma función sumarMeses del informe. Meses sin sueldo: el cálculo, sin ajuste manual.",
+  "casos": [
+    {
+      "id": "caso-1",
+      "descripcion": "Baden-Württemberg, Kenntnisprüfung directa, con Berufserlaubnis, en su país con B2",
+      "respuestas": {
+        "nombre": "Valeria Ortiz Prado",
+        "pais": "Colombia",
+        "perfil": "Recién graduado",
+        "ubicacion": "En mi país de origen",
+        "nivel": "B2",
+        "cursoIdioma": "Ya lo concluí",
+        "documentos": "En proceso",
+        "solicitud": "No presentada",
+        "bundesland": "Baden-Württemberg",
+        "fsp": "No iniciado",
+        "via": "Directo a la Kenntnisprüfung",
+        "kp": "No aplica aún",
+        "vivienda": "Todavía no",
+        "hospitacion": "No iniciada",
+        "berufserlaubnis": "Sí",
+        "beMeses": "0 meses",
+        "horas": "15-30",
+        "visa": "Necesito visa"
+      },
+      "costo_de_vida_elegido": "media",
+      "resultados": {
+        "fase_actual": "1. Documentación",
+        "tiempo_restante_meses": [
+          16,
+          25
+        ],
+        "approbation_aprox": [
+          "abril 2028",
+          "enero 2029"
+        ],
+        "llegada_a_alemania_aprox": [
+          "abril 2027",
+          "octubre 2027"
+        ],
+        "primer_sueldo_aprox": [
+          "julio 2027",
+          "abril 2028"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "julio 2029",
+            "abril 2030"
+          ],
+          "meses_con_sueldo_escenario_medio": 9,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Revisión → admisión a la KP",
+          "meses": [
+            1,
+            3
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 3
+          },
+          {
+            "tramo": "Admisión y espera de la FSP",
+            "meses": 7
+          },
+          {
+            "tramo": "Espera y Kenntnisprüfung",
+            "meses": 9
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "§16d",
+        "presupuesto": {
+          "costo_de_vida": "media",
+          "partidas_del_capital": [
+            {
+              "partida": "Traducciones juradas",
+              "importe": [
+                300,
+                800
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Preparación alemán médico FSP (hay recursos gratuitos)",
+              "importe": [
+                0,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa FSP (Baden-Württemberg)",
+              "importe": [
+                420,
+                420
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa Kenntnisprüfung (Baden-Württemberg)",
+              "importe": [
+                1100,
+                1100
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa de la Berufserlaubnis (Baden-Württemberg)",
+              "importe": [
+                250,
+                350
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Visa nacional (categoría D)",
+              "importe": [
+                75,
+                75
+              ],
+              "etiqueta": "con fuente"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [
+            {
+              "partida": "Tasa de Approbation (Baden-Württemberg)",
+              "importe": [
+                450,
+                450
+              ]
+            }
+          ],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            3,
+            6
+          ],
+          "costo_de_vida_eur": [
+            3300,
+            9000
+          ],
+          "sperrkonto_eur": [
+            11904,
+            13092
+          ],
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            2145,
+            4745
+          ],
+          "capital_total_eur": [
+            14049,
+            17837
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 42,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 75,
+              "texto": "Nivel sólido; enfocar el alemán médico (FSP)."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 40,
+              "texto": "Empezar ya: reunir títulos, plan de estudios y certificados. Es la base de todo lo demás."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 15,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 20,
+              "texto": "Empezar ya con el alemán médico (FSP): la espera de la autoridad es tiempo para prepararse."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 25,
+              "texto": "Con B1 o más la visa depende del escrito de la autoridad (§16d): planificar el viaje desde la solicitud, no antes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 75,
+              "texto": "Ritmo excelente: cada mes de estudio intenso acorta la ruta."
+            }
+          ]
+        },
+        "prioridades": [
+          "Cerrar documentación",
+          "Probar la competencia de Baden-Württemberg",
+          "Planificar la visa después de presentar",
+          "Ir por la FSP ya"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Más adelante"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Próximo"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Más adelante"
+          }
+        ],
+        "tasas_del_land_comprobadas": true,
+        "land_con_ficha": true
+      }
+    },
+    {
+      "id": "caso-2",
+      "descripcion": "Niedersachsen, Gutachten, A2 con curso en Alemania (visa §16f), Berufserlaubnis sin decidir",
+      "respuestas": {
+        "nombre": "Mateo Quispe Rojas",
+        "pais": "Perú",
+        "perfil": "Con experiencia",
+        "ubicacion": "En mi país de origen",
+        "nivel": "A2",
+        "cursoIdioma": "En Alemania",
+        "documentos": "No iniciado",
+        "solicitud": "No presentada",
+        "bundesland": "Niedersachsen",
+        "fsp": "No iniciado",
+        "via": "Gutachten (evaluación de equivalencia)",
+        "kp": "No aplica aún",
+        "vivienda": "Sí, resuelta",
+        "hospitacion": "No iniciada",
+        "berufserlaubnis": "No lo sé",
+        "beMeses": "0 meses",
+        "horas": "30+ (tiempo completo)",
+        "visa": "Necesito visa"
+      },
+      "costo_de_vida_elegido": "pequena",
+      "resultados": {
+        "fase_actual": "1. Documentación",
+        "tiempo_restante_meses": [
+          17,
+          31
+        ],
+        "approbation_aprox": [
+          "mayo 2028",
+          "julio 2029"
+        ],
+        "llegada_a_alemania_aprox": [
+          "enero 2027",
+          "marzo 2027"
+        ],
+        "primer_sueldo_aprox": [
+          "octubre 2027",
+          "agosto 2028"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "octubre 2029",
+            "agosto 2030"
+          ],
+          "meses_con_sueldo_escenario_medio": 9,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Gutachten → Bescheid",
+          "meses": [
+            6,
+            12
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 8.5
+          },
+          {
+            "tramo": "Admisión y espera de la FSP",
+            "meses": 4.8
+          },
+          {
+            "tramo": "Bescheid y Kenntnisprüfung",
+            "meses": 9.1
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "§16f",
+        "presupuesto": {
+          "costo_de_vida": "pequena",
+          "partidas_del_capital": [
+            {
+              "partida": "Traducciones juradas",
+              "importe": [
+                300,
+                800
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Cursos de alemán hasta B2",
+              "importe": [
+                1500,
+                3000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Examen B2 (telc/Goethe)",
+              "importe": [
+                155,
+                230
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Preparación alemán médico FSP (hay recursos gratuitos)",
+              "importe": [
+                0,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa FSP (Niedersachsen)",
+              "importe": [
+                595,
+                595
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Peritaje del Gutachten (Niedersachsen) · lo pagas tú",
+              "importe": "a confirmar",
+              "etiqueta": "a confirmar"
+            },
+            {
+              "partida": "Tasa de la Berufserlaubnis (Niedersachsen)",
+              "importe": [
+                200,
+                200
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Visa nacional (categoría D)",
+              "importe": [
+                75,
+                75
+              ],
+              "etiqueta": "con fuente"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [
+            {
+              "partida": "Tasa Kenntnisprüfung (Niedersachsen) · solo si el Gutachten la exige",
+              "importe": [
+                0,
+                980
+              ]
+            },
+            {
+              "partida": "Tasa de Approbation (Niedersachsen)",
+              "importe": [
+                100,
+                600
+              ]
+            }
+          ],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            9,
+            17
+          ],
+          "costo_de_vida_eur": [
+            8100,
+            22100
+          ],
+          "sperrkonto_eur": [
+            11904,
+            13092
+          ],
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            2825,
+            6900
+          ],
+          "capital_total_eur": [
+            14729,
+            29000
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 35,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 30,
+              "texto": "Punto crítico: sin B2 no hay solicitud. Inscribirse ya en un curso con plan definido."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 10,
+              "texto": "Empezar ya: reunir títulos, plan de estudios y certificados. Es la base de todo lo demás."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 15,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 20,
+              "texto": "Empezar ya con el alemán médico (FSP): la espera de la autoridad es tiempo para prepararse."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 35,
+              "texto": "Pedir cita en la embajada pronto: las listas de espera pueden tardar meses."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 100,
+              "texto": "Ritmo excelente: cada mes de estudio intenso acorta la ruta."
+            }
+          ]
+        },
+        "prioridades": [
+          "Cerrar documentación",
+          "Probar la competencia de Niedersachsen",
+          "Alemán a B2",
+          "Preparar la visa de curso de idioma"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Próximo"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Ahora"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Más adelante"
+          }
+        ],
+        "tasas_del_land_comprobadas": true,
+        "land_con_ficha": true
+      }
+    },
+    {
+      "id": "caso-3",
+      "descripcion": "Berlin, vía sin decidir, B1, vivienda resuelta, con Berufserlaubnis",
+      "respuestas": {
+        "nombre": "Daniela Fuentes Arce",
+        "pais": "México",
+        "perfil": "Especialista",
+        "ubicacion": "En mi país de origen",
+        "nivel": "B1",
+        "cursoIdioma": "En mi país",
+        "documentos": "En proceso",
+        "solicitud": "No presentada",
+        "bundesland": "Berlin",
+        "fsp": "No iniciado",
+        "via": "Aún no lo decido",
+        "kp": "No aplica aún",
+        "vivienda": "Sí, resuelta",
+        "hospitacion": "Planificada",
+        "berufserlaubnis": "Sí",
+        "beMeses": "0 meses",
+        "horas": "5-15",
+        "visa": "Necesito visa"
+      },
+      "costo_de_vida_elegido": "grande",
+      "resultados": {
+        "fase_actual": "1. Documentación",
+        "tiempo_restante_meses": [
+          19,
+          31
+        ],
+        "approbation_aprox": [
+          "julio 2028",
+          "julio 2029"
+        ],
+        "llegada_a_alemania_aprox": [
+          "diciembre 2027",
+          "julio 2028"
+        ],
+        "primer_sueldo_aprox": [
+          "enero 2028",
+          "noviembre 2028"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "enero 2030",
+            "noviembre 2030"
+          ],
+          "meses_con_sueldo_escenario_medio": 7,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Revisión → admisión a la KP",
+          "meses": [
+            9,
+            12
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 3
+          },
+          {
+            "tramo": "Acuse, inscripción y FSP",
+            "meses": 13
+          },
+          {
+            "tramo": "Espera y Kenntnisprüfung",
+            "meses": 7
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "§16d",
+        "presupuesto": {
+          "costo_de_vida": "grande",
+          "partidas_del_capital": [
+            {
+              "partida": "Traducciones juradas",
+              "importe": [
+                300,
+                800
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Cursos de alemán hasta B2",
+              "importe": [
+                800,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Examen B2 (telc/Goethe)",
+              "importe": [
+                155,
+                230
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Preparación alemán médico FSP (hay recursos gratuitos)",
+              "importe": [
+                0,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa FSP (Berlin)",
+              "importe": [
+                550,
+                550
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa Kenntnisprüfung (Berlin)",
+              "importe": [
+                540,
+                540
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa de la Berufserlaubnis (Berlin)",
+              "importe": [
+                150,
+                150
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Visa nacional (categoría D)",
+              "importe": [
+                75,
+                75
+              ],
+              "etiqueta": "con fuente"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [
+            {
+              "partida": "Tasa de Approbation (Berlin)",
+              "importe": [
+                250,
+                250
+              ]
+            }
+          ],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            1,
+            4
+          ],
+          "costo_de_vida_eur": [
+            1400,
+            7600
+          ],
+          "sperrkonto_eur": [
+            11904,
+            13092
+          ],
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            2570,
+            6345
+          ],
+          "capital_total_eur": [
+            14474,
+            19437
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 35,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 50,
+              "texto": "Vas por buen camino: mantener ritmo constante hacia el B2 y planear el salto al alemán médico."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 40,
+              "texto": "Empezar ya: reunir títulos, plan de estudios y certificados. Es la base de todo lo demás."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 15,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 20,
+              "texto": "Empezar ya con el alemán médico (FSP): la espera de la autoridad es tiempo para prepararse."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 35,
+              "texto": "Con B1 o más la visa depende del escrito de la autoridad (§16d): planificar el viaje desde la solicitud, no antes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 50,
+              "texto": "Ritmo aceptable; si puedes subir horas, la ruta se acorta visiblemente."
+            }
+          ]
+        },
+        "prioridades": [
+          "Cerrar documentación",
+          "Probar la competencia de Berlin",
+          "Alemán a B2",
+          "Planificar la visa después de presentar"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Próximo"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Más adelante"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Próximo"
+          }
+        ],
+        "tasas_del_land_comprobadas": true,
+        "land_con_ficha": true
+      }
+    },
+    {
+      "id": "caso-4",
+      "descripcion": "Bayern (Land sin ficha, tasas sin comprobar), Gutachten, sin Berufserlaubnis",
+      "respuestas": {
+        "nombre": "Andrés Villacrés Mora",
+        "pais": "Ecuador",
+        "perfil": "Especialista",
+        "ubicacion": "En otro país",
+        "nivel": "C1",
+        "cursoIdioma": "Ya lo concluí",
+        "documentos": "Traducidos y apostillados",
+        "solicitud": "En preparación",
+        "bundesland": "Bayern",
+        "fsp": "Preparando",
+        "via": "Gutachten (evaluación de equivalencia)",
+        "kp": "No aplica aún",
+        "vivienda": "Todavía no",
+        "hospitacion": "No iniciada",
+        "berufserlaubnis": "No",
+        "beMeses": "0 meses",
+        "horas": "15-30",
+        "visa": "Necesito visa"
+      },
+      "costo_de_vida_elegido": "grande",
+      "resultados": {
+        "fase_actual": "1. Documentación",
+        "tiempo_restante_meses": [
+          14,
+          27
+        ],
+        "approbation_aprox": [
+          "febrero 2028",
+          "marzo 2029"
+        ],
+        "llegada_a_alemania_aprox": [
+          "marzo 2027",
+          "septiembre 2027"
+        ],
+        "primer_sueldo_aprox": "Sin Berufserlaubnis",
+        "berufserlaubnis": {
+          "quiere": false,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": false,
+          "fin_aprox": null,
+          "meses_con_sueldo_escenario_medio": 0,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Gutachten → Bescheid",
+          "meses": [
+            8,
+            14
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 2
+          },
+          {
+            "tramo": "Visa, viaje y FSP",
+            "meses": 6.6
+          },
+          {
+            "tramo": "Bescheid y Kenntnisprüfung",
+            "meses": 10.4
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "§16d",
+        "presupuesto": {
+          "costo_de_vida": "grande",
+          "partidas_del_capital": [
+            {
+              "partida": "Traducciones juradas + apostillas",
+              "importe": [
+                300,
+                800
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Preparación alemán médico FSP (hay recursos gratuitos)",
+              "importe": [
+                0,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa FSP (Bayern)",
+              "importe": [
+                550,
+                550
+              ],
+              "etiqueta": "falta comprobar"
+            },
+            {
+              "partida": "Tasa Kenntnisprüfung (Bayern) · solo si el Gutachten la exige",
+              "importe": "a confirmar",
+              "etiqueta": "a confirmar"
+            },
+            {
+              "partida": "Peritaje del Gutachten (Bayern) · lo pagas tú",
+              "importe": [
+                0,
+                1800
+              ],
+              "etiqueta": "estimado"
+            },
+            {
+              "partida": "Tasa de Approbation",
+              "importe": [
+                150,
+                1000
+              ],
+              "etiqueta": "estimado"
+            },
+            {
+              "partida": "Visa nacional (categoría D)",
+              "importe": [
+                75,
+                75
+              ],
+              "etiqueta": "con fuente"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            11,
+            18
+          ],
+          "costo_de_vida_eur": [
+            15400,
+            34200
+          ],
+          "sperrkonto_eur": [
+            11904,
+            13092
+          ],
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            1075,
+            6225
+          ],
+          "capital_total_eur": [
+            16475,
+            40425
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 58,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 90,
+              "texto": "Nivel sólido; enfocar el alemán médico (FSP)."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 70,
+              "texto": "Avanzar con traducciones y, si el Land las pide, apostillas: los tiempos de apostilla (4–8 semanas) suelen sorprender."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 45,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 45,
+              "texto": "Mantener preparación estructurada; reservar fecha cuanto antes (listas largas)."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 25,
+              "texto": "Con B1 o más la visa depende del escrito de la autoridad (§16d): planificar el viaje desde la solicitud, no antes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 75,
+              "texto": "Ritmo excelente: cada mes de estudio intenso acorta la ruta."
+            }
+          ]
+        },
+        "prioridades": [
+          "Cerrar documentación",
+          "Planificar la visa después de presentar",
+          "Ir por la FSP ya"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Más adelante"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Próximo"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Más adelante"
+          }
+        ],
+        "tasas_del_land_comprobadas": false,
+        "land_con_ficha": false
+      }
+    },
+    {
+      "id": "caso-5",
+      "descripcion": "Hessen, ya vive en Alemania con FSP aprobada y solicitud presentada, Kenntnisprüfung directa, con Berufserlaubnis",
+      "respuestas": {
+        "nombre": "Lucía Benítez Saldaña",
+        "pais": "Venezuela",
+        "perfil": "Con experiencia",
+        "ubicacion": "Ya vivo en Alemania",
+        "nivel": "FSP aprobado",
+        "cursoIdioma": "Ya lo concluí",
+        "documentos": "Completo y verificado",
+        "solicitud": "Presentada, esperando",
+        "bundesland": "Hessen",
+        "fsp": "Aprobado",
+        "via": "Directo a la Kenntnisprüfung",
+        "kp": "Preparando",
+        "vivienda": "Sí, resuelta",
+        "hospitacion": "Realizada",
+        "berufserlaubnis": "Sí",
+        "beMeses": "0 meses",
+        "horas": "15-30",
+        "visa": "Ya tengo permiso"
+      },
+      "costo_de_vida_elegido": "media",
+      "resultados": {
+        "fase_actual": "4. Revisión de la autoridad",
+        "tiempo_restante_meses": [
+          5,
+          10
+        ],
+        "approbation_aprox": [
+          "mayo 2027",
+          "octubre 2027"
+        ],
+        "llegada_a_alemania_aprox": null,
+        "primer_sueldo_aprox": [
+          "diciembre 2026",
+          "marzo 2027"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "diciembre 2028",
+            "marzo 2029"
+          ],
+          "meses_con_sueldo_escenario_medio": 6,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Revisión → admisión a la KP",
+          "meses": [
+            1,
+            3
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Espera y Kenntnisprüfung",
+            "meses": 6.2
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "no hace falta",
+        "presupuesto": {
+          "costo_de_vida": "media",
+          "partidas_del_capital": [
+            {
+              "partida": "Tasa Kenntnisprüfung (Hessen)",
+              "importe": [
+                1350,
+                1350
+              ],
+              "etiqueta": "falta comprobar"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [
+            {
+              "partida": "Tasa de Approbation",
+              "importe": [
+                150,
+                1000
+              ]
+            }
+          ],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            0,
+            3
+          ],
+          "costo_de_vida_eur": [
+            0,
+            4500
+          ],
+          "sperrkonto_eur": null,
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            1350,
+            1350
+          ],
+          "capital_total_eur": [
+            1350,
+            5850
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 88,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 100,
+              "texto": "Nivel sólido; enfocar el alemán médico (FSP)."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 100,
+              "texto": "Expediente listo: deja de ser el cuello de botella."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 75,
+              "texto": "En marcha; dar seguimiento activo a la autoridad."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 75,
+              "texto": "Bien encaminado; asegurar plaza para lo que falte."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 100,
+              "texto": "Resuelto; enfocar energía en idioma y exámenes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 75,
+              "texto": "Ritmo excelente: cada mes de estudio intenso acorta la ruta."
+            }
+          ]
+        },
+        "prioridades": [
+          "Seguir la admisión a la KP",
+          "Solicitar Berufserlaubnis y buscar puesto"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Hecho / no aplica"
+          }
+        ],
+        "tasas_del_land_comprobadas": false,
+        "land_con_ficha": false
+      }
+    },
+    {
+      "id": "caso-6",
+      "descripcion": "Thüringen, Gutachten, ya le concedieron 18 meses de Berufserlaubnis en otro Land: la ruta pasa del tope de 2 años",
+      "respuestas": {
+        "nombre": "Jorge Paredes Lima",
+        "pais": "Bolivia",
+        "perfil": "Especialista",
+        "ubicacion": "Ya vivo en Alemania",
+        "nivel": "C1",
+        "cursoIdioma": "Ya lo concluí",
+        "documentos": "Completo y verificado",
+        "solicitud": "No presentada",
+        "bundesland": "Thüringen",
+        "fsp": "Aprobado",
+        "via": "Gutachten (evaluación de equivalencia)",
+        "kp": "No aplica aún",
+        "vivienda": "Sí, resuelta",
+        "hospitacion": "Realizada",
+        "berufserlaubnis": "Sí",
+        "beMeses": "18 meses",
+        "horas": "5-15",
+        "visa": "Ya tengo permiso"
+      },
+      "costo_de_vida_elegido": "media",
+      "resultados": {
+        "fase_actual": "3. Solicitud al Bundesland",
+        "tiempo_restante_meses": [
+          19,
+          35
+        ],
+        "approbation_aprox": [
+          "julio 2028",
+          "noviembre 2029"
+        ],
+        "llegada_a_alemania_aprox": null,
+        "primer_sueldo_aprox": [
+          "diciembre 2026",
+          "marzo 2027"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 18,
+          "meses_que_quedan": 6,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "junio 2027",
+            "septiembre 2027"
+          ],
+          "meses_con_sueldo_escenario_medio": 6,
+          "meses_sin_sueldo_despues_del_tope": [
+            13,
+            26
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Gutachten → Bescheid",
+          "meses": [
+            12,
+            22
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 1.5
+          },
+          {
+            "tramo": "Bescheid y Kenntnisprüfung",
+            "meses": 25.5
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "no hace falta",
+        "presupuesto": {
+          "costo_de_vida": "media",
+          "partidas_del_capital": [
+            {
+              "partida": "Tasa Kenntnisprüfung (Thüringen) · solo si el Gutachten la exige",
+              "importe": "a confirmar",
+              "etiqueta": "a confirmar"
+            },
+            {
+              "partida": "Peritaje del Gutachten (Thüringen) · lo pagas tú",
+              "importe": [
+                0,
+                1800
+              ],
+              "etiqueta": "estimado"
+            },
+            {
+              "partida": "Tasa de Approbation",
+              "importe": [
+                150,
+                1000
+              ],
+              "etiqueta": "estimado"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            0,
+            3
+          ],
+          "costo_de_vida_eur": [
+            0,
+            4500
+          ],
+          "sperrkonto_eur": null,
+          "costo_de_vida_despues_del_tope_eur": [
+            14300,
+            39000
+          ],
+          "tasas_y_gastos_eur": [
+            150,
+            2800
+          ],
+          "capital_total_eur": [
+            14450,
+            46300
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 72,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 90,
+              "texto": "Nivel sólido; enfocar el alemán médico (FSP)."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 100,
+              "texto": "Expediente listo: deja de ser el cuello de botella."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 15,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 75,
+              "texto": "Bien encaminado; asegurar plaza para lo que falte."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 100,
+              "texto": "Resuelto; enfocar energía en idioma y exámenes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 50,
+              "texto": "Ritmo aceptable; si puedes subir horas, la ruta se acorta visiblemente."
+            }
+          ]
+        },
+        "prioridades": [
+          "Presentar la solicitud",
+          "Solicitar Berufserlaubnis y buscar puesto"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Hecho / no aplica"
+          }
+        ],
+        "tasas_del_land_comprobadas": false,
+        "land_con_ficha": false
+      }
+    },
+    {
+      "id": "caso-7",
+      "descripcion": "Nordrhein-Westfalen, sin alemán, menos de 5 horas por semana, vía sin decidir",
+      "respuestas": {
+        "nombre": "Camila Restrepo Gil",
+        "pais": "Colombia",
+        "perfil": "Recién graduado",
+        "ubicacion": "En mi país de origen",
+        "nivel": "Ninguno/A1",
+        "cursoIdioma": "Ninguno",
+        "documentos": "No iniciado",
+        "solicitud": "No presentada",
+        "bundesland": "Nordrhein-Westfalen",
+        "fsp": "No iniciado",
+        "via": "Aún no lo decido",
+        "kp": "No aplica aún",
+        "vivienda": "Todavía no",
+        "hospitacion": "No iniciada",
+        "berufserlaubnis": "No lo sé",
+        "beMeses": "0 meses",
+        "horas": "<5",
+        "visa": "Necesito visa"
+      },
+      "costo_de_vida_elegido": "pequena",
+      "resultados": {
+        "fase_actual": "1. Documentación",
+        "tiempo_restante_meses": [
+          29,
+          50
+        ],
+        "approbation_aprox": [
+          "mayo 2029",
+          "febrero 2031"
+        ],
+        "llegada_a_alemania_aprox": [
+          "junio 2028",
+          "julio 2029"
+        ],
+        "primer_sueldo_aprox": [
+          "octubre 2028",
+          "abril 2030"
+        ],
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 0,
+          "meses_que_quedan": 24,
+          "con_sueldo": true,
+          "fin_aprox": [
+            "octubre 2030",
+            "abril 2032"
+          ],
+          "meses_con_sueldo_escenario_medio": 9,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Revisión → admisión a la KP",
+          "meses": [
+            1,
+            3
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Idioma, documentos y solicitud",
+            "meses": 20.3
+          },
+          {
+            "tramo": "Visa, viaje y FSP",
+            "meses": 9
+          },
+          {
+            "tramo": "Espera y Kenntnisprüfung",
+            "meses": 8.8
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "§16d",
+        "presupuesto": {
+          "costo_de_vida": "pequena",
+          "partidas_del_capital": [
+            {
+              "partida": "Traducciones juradas + apostillas",
+              "importe": [
+                300,
+                800
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Cursos de alemán hasta B2",
+              "importe": [
+                2000,
+                4000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Examen B2 (telc/Goethe)",
+              "importe": [
+                155,
+                230
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Preparación alemán médico FSP (hay recursos gratuitos)",
+              "importe": [
+                0,
+                2000
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa FSP (Nordrhein-Westfalen)",
+              "importe": [
+                400,
+                430
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Tasa Kenntnisprüfung (Nordrhein-Westfalen)",
+              "importe": [
+                1050,
+                1050
+              ],
+              "etiqueta": "con fuente"
+            },
+            {
+              "partida": "Visa nacional (categoría D)",
+              "importe": [
+                75,
+                75
+              ],
+              "etiqueta": "con fuente"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [
+            {
+              "partida": "Tasa de Approbation",
+              "importe": [
+                150,
+                1000
+              ]
+            }
+          ],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            4,
+            9
+          ],
+          "costo_de_vida_eur": [
+            3600,
+            11700
+          ],
+          "sperrkonto_eur": [
+            11904,
+            13092
+          ],
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            3980,
+            8585
+          ],
+          "capital_total_eur": [
+            15884,
+            21677
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 18,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 10,
+              "texto": "Punto crítico: sin B2 no hay solicitud. Inscribirse ya en un curso con plan definido."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 10,
+              "texto": "Empezar ya: reunir títulos, plan de estudios y certificados. Es la base de todo lo demás."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 15,
+              "texto": "La solicitud define todo el calendario: prepararla en cuanto documentos y B2 estén listos."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 20,
+              "texto": "Empezar ya con el alemán médico (FSP): la espera de la autoridad es tiempo para prepararse."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 25,
+              "texto": "Con B1 o más la visa depende del escrito de la autoridad (§16d): planificar el viaje desde la solicitud, no antes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 25,
+              "texto": "Con menos de 5 h/semana la ruta se alarga mucho: buscar bloques fijos de estudio."
+            }
+          ]
+        },
+        "prioridades": [
+          "Cerrar documentación",
+          "Alemán a B2",
+          "Planificar la visa después de presentar",
+          "Decidir la vía antes de presentar"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Ahora"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Más adelante"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Próximo"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Más adelante"
+          }
+        ],
+        "tasas_del_land_comprobadas": true,
+        "land_con_ficha": false
+      }
+    },
+    {
+      "id": "caso-8",
+      "descripcion": "Sachsen, Bescheid recibido y fecha de Kenntnisprüfung, ya usó 24 meses de Berufserlaubnis",
+      "respuestas": {
+        "nombre": "Sebastián Torres Aguilar",
+        "pais": "Chile",
+        "perfil": "Con experiencia",
+        "ubicacion": "Ya vivo en Alemania",
+        "nivel": "FSP aprobado",
+        "cursoIdioma": "Ya lo concluí",
+        "documentos": "Completo y verificado",
+        "solicitud": "Bescheid recibido",
+        "bundesland": "Sachsen",
+        "fsp": "Aprobado",
+        "via": "Directo a la Kenntnisprüfung",
+        "kp": "Fecha asignada",
+        "vivienda": "Sí, resuelta",
+        "hospitacion": "Realizada",
+        "berufserlaubnis": "Sí",
+        "beMeses": "24 meses o más",
+        "horas": "30+ (tiempo completo)",
+        "visa": "Ya tengo permiso"
+      },
+      "costo_de_vida_elegido": "grande",
+      "resultados": {
+        "fase_actual": "6. Kenntnisprüfung",
+        "tiempo_restante_meses": [
+          2,
+          4
+        ],
+        "approbation_aprox": [
+          "febrero 2027",
+          "abril 2027"
+        ],
+        "llegada_a_alemania_aprox": null,
+        "primer_sueldo_aprox": "Sin Berufserlaubnis",
+        "berufserlaubnis": {
+          "quiere": true,
+          "meses_ya_concedidos": 24,
+          "meses_que_quedan": 0,
+          "con_sueldo": false,
+          "fin_aprox": null,
+          "meses_con_sueldo_escenario_medio": 0,
+          "meses_sin_sueldo_despues_del_tope": [
+            0,
+            0
+          ]
+        },
+        "revision_de_la_autoridad": {
+          "barra": "Revisión → admisión a la KP",
+          "meses": [
+            0,
+            0
+          ]
+        },
+        "tramos": [
+          {
+            "tramo": "Espera y Kenntnisprüfung",
+            "meses": 1.4
+          },
+          {
+            "tramo": "Approbation",
+            "meses": 1.5
+          }
+        ],
+        "visa": "no hace falta",
+        "presupuesto": {
+          "costo_de_vida": "grande",
+          "partidas_del_capital": [
+            {
+              "partida": "Tasa Kenntnisprüfung (Sachsen)",
+              "importe": "a confirmar",
+              "etiqueta": "a confirmar"
+            },
+            {
+              "partida": "Tasa de Approbation",
+              "importe": [
+                150,
+                1000
+              ],
+              "etiqueta": "estimado"
+            }
+          ],
+          "partidas_que_salen_del_sueldo": [],
+          "meses_sin_sueldo_antes_del_primer_sueldo": [
+            2,
+            4
+          ],
+          "costo_de_vida_eur": [
+            2800,
+            7600
+          ],
+          "sperrkonto_eur": null,
+          "costo_de_vida_despues_del_tope_eur": [
+            0,
+            0
+          ],
+          "tasas_y_gastos_eur": [
+            150,
+            1000
+          ],
+          "capital_total_eur": [
+            2950,
+            8600
+          ]
+        },
+        "evaluacion": {
+          "puntaje": 96,
+          "areas": [
+            {
+              "area": "Idioma",
+              "puntaje": 100,
+              "texto": "Nivel sólido; enfocar el alemán médico (FSP)."
+            },
+            {
+              "area": "Documentación",
+              "puntaje": 100,
+              "texto": "Expediente listo: deja de ser el cuello de botella."
+            },
+            {
+              "area": "Trámite oficial",
+              "puntaje": 100,
+              "texto": "En marcha; dar seguimiento activo a la autoridad."
+            },
+            {
+              "area": "Exámenes",
+              "puntaje": 75,
+              "texto": "Bien encaminado; asegurar plaza para lo que falte."
+            },
+            {
+              "area": "Logística (visa/vivienda)",
+              "puntaje": 100,
+              "texto": "Resuelto; enfocar energía en idioma y exámenes."
+            },
+            {
+              "area": "Ritmo de estudio",
+              "puntaje": 100,
+              "texto": "Ritmo excelente: cada mes de estudio intenso acorta la ruta."
+            }
+          ]
+        },
+        "prioridades": [
+          "Reservar la Kenntnisprüfung"
+        ],
+        "en_paralelo": [
+          {
+            "tramite": "Escuela de idiomas",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Visa / embajada",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Vivienda",
+            "cuando": "Hecho / no aplica"
+          },
+          {
+            "tramite": "Hospitationen",
+            "cuando": "Hecho / no aplica"
+          }
+        ],
+        "tasas_del_land_comprobadas": false,
+        "land_con_ficha": false
+      }
+    }
+  ]
+}
