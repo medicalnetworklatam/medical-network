@@ -30,6 +30,16 @@ From the package the owner's Claude sent on 15 Dec 2026 (kept in the Claude proj
 - **The closer has no account on the site** (Ivan, 15 Dec 2026). A closer joins the owner's sales calls since December 2026; he gets no login, so `/admin/diagnostico` stays for the admins only (Ivan and the owner).
 - **Rheinland-Pfalz's months to the Bescheid stay 3 to 8,** as in the diagnostic. The package's fee table says 10 to 18, which contradicts his own table of 12 Dec 2026.
 
+## Changes on 15 Dec 2026 (night): the demo account stays, the demo content goes, welcome messages in the chats
+
+Ivan's decision (15 Dec 2026). It replaces "kept until launch" and the cleanup list of 22 Nov 2026.
+
+- **The demo account stays until further notice,** also after real clients arrive, with its 2 demo PDFs, its ticks, its client layer and its dudas. Reason (Ivan): clients don't see them, and he still needs the account. Reversible: it can be deleted any day (its PDFs first, then its login).
+- **What clients could see is gone** (done by Ivan, 15 Dec 2026): the 7 demo and test news posts were deleted, not hidden, and every Comunidad post, chat message and news comment was deleted (all test content). The 11 real posts and the pinned welcome post with the intro video stay. The check for stored files that belong to nothing returned no rows.
+- **One welcome message in each of the 16 state chats,** from the `web@` admin account, shown as "Ivan B." with "Equipo MNL" (Ivan's idea; text by Claude). Posted once with SQL on 15 Dec 2026.
+- **Known:** a message or comment written with the demo account is visible to real clients of Baden-Württemberg, as "Ivan B." without "Equipo MNL". Proposed by Claude: once clients are in, don't write in the chat or under news posts with the demo account.
+- **The `+prueba` test account** is still deleted before launch, after the final check on phone, iPad and desktop.
+
 ## Changes on 14 Dec 2026: how the intro video is made
 
 Ivan's decision (14 Dec 2026), after the tools research (project doc `docs/video-tools-research-2026-12.md`): the recommended option, Remotion with screenshots of the real site.
@@ -319,16 +329,16 @@ The owner's answers, relayed by Ivan on 22 Nov 2026. They replace "Diagnostic (t
 
 ## Changes on 22 Nov 2026: a demo account to show off the client area
 
-Ivan's decision (option A): a demo inside the live site, kept until launch, instead of a separate demo copy of the site.
+Ivan's decision (option A): a demo inside the live site, kept until launch (since 15 Dec 2026: until further notice), instead of a separate demo copy of the site.
 
 - **One demo account only:** Ivan's own login on his personal email address (created 22 Nov 2026 with Supabase's "Invite user"; the address is kept out of this public file). Paid, Baden-Württemberg, route `medico_drittstaat` (the only route with a template), so every client screen has something to show. No other demo accounts: its Comunidad posts and chat messages only sit next to posts from the admin account ("Equipo MNL").
 - **Its name is "Ivan Bruckner"** (Ivan's choice, 22 Nov 2026), shown as "Ivan B." in Comunidad and the chat. Known and accepted: the owner has the same name. A post keeps the name it was written with, so changing the name later on `/perfil` doesn't change old posts.
-- **The `+prueba` test account stays** a test account, separate from the demo. Both are deleted before launch.
+- **The `+prueba` test account stays** a test account, separate from the demo. It is deleted before launch. (The demo was too, until 15 Dec 2026.)
 - **Every Comunidad post, chat message and news post that existed before the demo was set up was deleted on 22 Nov 2026** (all test content, the unpublished test news post included), once, before the demo script ran. This is not part of the cleanup below, and the demo's back-dated content (3–21 Nov 2026) is not "old" content. It can't be undone (the Free plan has no backups).
   - Posts and messages: in Supabase's SQL Editor, `delete from public.community_posts;` and `delete from public.news_posts;`. Deleting a news post also deletes its `news_attachments` rows. No other table depends on either table.
   - News files: deleted in Supabase's Storage screen (bucket `news-files`), never with SQL. Supabase blocks deleting stored files with SQL, and doing it would leave the files behind anyway. Afterwards the bucket is empty. (On 22 Nov 2026 the Storage screen deleted the buckets themselves, `news-files` and `client-files`, not only their files, and Supabase deleted their 7 access rules on stored files with them. The same day, both buckets were recreated in the SQL Editor with exactly the settings of migrations 5 and 8, and the 7 rules were recreated exactly as migrations 5, 6 and 8 left them; rls_check.sql showed ALL RLS TESTS PASSED. The two `client_documents` rows whose files were gone were deleted. Next time, empty a bucket instead of deleting it.)
   - This one-off cleanup is an exception to "no deleting news posts" (16 Nov); the news form still can't delete posts.
-- **Cleanup before the friendly-client test or the first real client, whichever comes first:**
+- **Cleanup before the friendly-client test or the first real client, whichever comes first** (replaced on 15 Dec 2026: the demo account and its files stay; the demo posts, messages and news are deleted):
   1. As admin, delete the demo's files in its Documentos page first. A deleted login's files would otherwise stay in storage where no screen can reach them.
   2. Delete the admin account's demo posts in Comunidad and the chat.
   3. Delete the demo login in Supabase (Authentication → Users). Its profile, posts, messages, ticks, client layer and dudas go with it.
