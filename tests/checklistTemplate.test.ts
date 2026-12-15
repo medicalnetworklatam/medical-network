@@ -4,8 +4,10 @@
    the SQL it writes (safe quoting, archiving only steps with a
    source_code, never deleting).
 
-   It uses a made-up template (tests/fixtures/sl-dentista_ue.json), never
-   the owner's real one, and no client data.
+   It uses a made-up template (tests/fixtures/sl-dentista_ue.json) and no
+   client data. At the end it also checks the owner's real templates in
+   content/checklists/: each one passes checkTemplate, and its SQL file in
+   supabase/content/ is exactly what toSql makes.
 
    Run with:  npm test
    It needs no database, no internet and no browser. It ends with
@@ -13,7 +15,7 @@
 
    Node.js 22 runs this TypeScript file directly. */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import {
   checkTemplate, cleanCards, placeholderProblems, removeNotaPersonal, sobreNumber, sqlText, targetFromFileName, toSql,
   type ImportPlan,
@@ -246,6 +248,24 @@ check('sql: refuses an unknown state', (() => {
 check('sql: refuses an odd file name', (() => {
   try { toSql({ ...p, target: { ...p.target, fileName: 'x\nselect 1;.json' } }); return 'no error' } catch { return 'error' }
 })(), 'error')
+
+/* ---------- The owner's templates in content/checklists/ ---------- */
+const templatesDir = new URL('../content/checklists/', import.meta.url)
+const sqlDir = new URL('../supabase/content/', import.meta.url)
+const templateFiles = readdirSync(templatesDir).filter((f) => f.endsWith('.json')).sort()
+check('templates: the folder has templates', templateFiles.length > 0, true)
+for (const f of templateFiles) {
+  const result = checkTemplate(JSON.parse(readFileSync(new URL(f, templatesDir), 'utf8')), f)
+  check(`templates: ${f} passes checkTemplate`, result.problems, [])
+  const sqlFile = new URL(f.replace(/\.json$/, '.sql'), sqlDir)
+  if (!existsSync(sqlFile)) {
+    failures.push(`templates: ${f} has no SQL file in supabase/content/ (run npm run checklist-sql)`)
+  } else if (result.plan) {
+    const same = readFileSync(sqlFile, 'utf8') === toSql(result.plan)
+    if (same) passed++
+    else failures.push(`templates: supabase/content/${f.replace(/\.json$/, '.sql')} is not what toSql makes (run npm run checklist-sql again, never edit it by hand)`)
+  }
+}
 
 /* ---------- Result ---------- */
 if (failures.length > 0) {
