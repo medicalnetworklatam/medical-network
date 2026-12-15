@@ -27,6 +27,7 @@ From the package the owner's Claude sent on 15 Dec 2026 (kept in the Claude proj
 - **"falta comprobar" stays only on Hamburg, Sachsen-Anhalt and Schleswig-Holstein** (proposed by Claude; follows the rule of 13 Dec 2026 that the label is for fees not yet re-checked). The owner's Claude checked the fees of the other 7 Länder on 15 Dec 2026. A fee the authority doesn't publish stays "a confirmar" and out of the total. Reversible: one list.
 - **Bayern's Kenntnisprüfung stays "a confirmar",** with a new reason (proposed by Claude): the authority publishes only a maximum, "bis zu 1.200 Euro". The rise since 01/08/2026 in the old text couldn't be confirmed.
 - **The diagnostic of 15 Dec 2026 was built in PR #64** (`src/content/diagnostico.ts`, `src/lib/diagnostico.ts`, `/admin/diagnostico`), with the two changes above; checked against the owner's original on 8 cases and 3,000 random answer sets.
+- **The closer has no account on the site** (Ivan, 15 Dec 2026). A closer joins the owner's sales calls since December 2026; he gets no login, so `/admin/diagnostico` stays for the admins only (Ivan and the owner).
 - **Rheinland-Pfalz's months to the Bescheid stay 3 to 8,** as in the diagnostic. The package's fee table says 10 to 18, which contradicts his own table of 12 Dec 2026.
 
 ## Changes on 14 Dec 2026: how the intro video is made
