@@ -1238,8 +1238,10 @@ and leaves out the cards about the old device-only file.
 2. Open the file in `supabase/content/` (e.g.
    `supabase/content/bw-medico_drittstaat.sql`) and copy **all** of it.
 3. Paste it and click **Run**.
-4. The result shows two numbers. For Baden-Württemberg
-   `medico_drittstaat`: `pasos_activos` = `26`, `pasos_archivados` = `0`.
+4. The result shows two numbers. Expected, all `medico_drittstaat`:
+   - Baden-Württemberg (`bw`): `pasos_activos` = `26`, `pasos_archivados` = `0`.
+   - Niedersachsen (`ni`): `pasos_activos` = `23`, `pasos_archivados` = `0`.
+   - Berlin (`be`): `pasos_activos` = `20`, `pasos_archivados` = `0`.
 
 **Running it again is safe** (for example after the owner sends a new
 version of the same template). It runs as one unit:
