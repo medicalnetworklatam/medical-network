@@ -3,18 +3,19 @@ import AdminLayout from './AdminLayout.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import {
   CUANDO, DEFAULTS, FASES, PREGUNTAS, TEXTOS, TIERS, TIER_POR_DEFECTO, nombreLand,
-  type Campo, type Clave, type Respuestas, type Tier,
+  type Campo, type Clave, type Marca, type Respuestas, type Tier,
 } from '../content/diagnostico.ts'
 import {
-  analizar, cabecera, dentroFila, estadoFase, mesesDesdeTexto, numeroFase, pasoMeses, presupuesto,
-  textoScore, ticksEje, tonoScore, tramos,
+  analizar, cabecera, comparacionVias, dentroFila, descFase, estadoFase, mesesDesdeTexto, numeroFase,
+  pasoMeses, presupuesto, reglasLand, textoScore, ticksEje, tonoScore, tramos,
   type Analisis, type FilaGantt, type FilaPresupuesto, type TonoScore,
 } from '../lib/diagnostico.ts'
 import admin from './Admin.module.css'
 import styles from './AdminDiagnostico.module.css'
 
 /** /admin/diagnostico: the owner's diagnostic, "Mi ruta a la Approbation",
-    for his sales calls (DECISIONS.md, "Changes on 22 Nov 2026 (evening)").
+    for his sales calls (DECISIONS.md, "Changes on 22 Nov 2026 (evening)";
+    his version of 15 Dec 2026, "Changes on 15 Dec 2026").
     Admins only (RequireAdmin). The owner types the prospect's answers on the
     left; the report on the right is recalculated with every answer.
     "Guardar PDF" opens the browser's print dialog, which prints only the
@@ -121,19 +122,29 @@ function Pregunta({ c, valor, responder }: { c: Campo; valor: string; responder:
     )
   }
   if (c.tipo === 'select') {
+    /* The Bundesland list shows the German names; other lists their answers */
+    const esLand = c.k === 'bundesland'
     return (
       <div className={styles.campo}>
         <label className={styles.campoLabel} htmlFor={id}>{c.label}</label>
-        <select id={id} className={admin.select} value={valor} onChange={(e) => responder(c.k, e.target.value)}>
-          {c.ops.map((o) => <option key={o} value={o} lang="de">{nombreLand(o)}</option>)}
+        <select
+          id={id}
+          className={admin.select}
+          value={valor}
+          aria-describedby={c.ayuda ? id + '-ayuda' : undefined}
+          onChange={(e) => responder(c.k, e.target.value)}
+        >
+          {c.ops.map((o) => <option key={o} value={o} lang={esLand ? 'de' : undefined}>{esLand ? nombreLand(o) : o}</option>)}
         </select>
+        {c.ayuda && <p className={styles.hint} id={id + '-ayuda'}>{c.ayuda}</p>}
       </div>
     )
   }
   return (
-    <div className={styles.campo} role="group" aria-labelledby={id}>
+    <div className={styles.campo} role="group" aria-labelledby={id} aria-describedby={c.ayuda ? id + '-ayuda' : undefined}>
       <p className={styles.campoLabel} id={id}>{c.label}</p>
       <Pills ops={c.ops.map((o) => ({ id: o, label: o }))} valor={valor} elegir={(v) => responder(c.k, v)} />
+      {c.ayuda && <p className={styles.hint} id={id + '-ayuda'}>{c.ayuda}</p>}
     </div>
   )
 }
@@ -166,7 +177,15 @@ const TONO_SCORE: Record<TonoScore, string> = {
   bien: styles.isHecho, atencion: styles.isDato, critico: styles.isAlerta,
 }
 
-function Informe({
+/** "Reglas de <Land>": an official rule is a fact (Dato), advice or an
+    assumption an outline, a rule to confirm Alerta; the word is always shown */
+const TONO_MARCA: Record<Marca, string> = {
+  OFICIAL: styles.isDato, FREIBURG: styles.isOutline, SUPOSICION: styles.isOutline, PENDIENTE: styles.isAlerta,
+}
+
+/** The report, in the owner's order. Exported only so that the comparison
+    with the owner's file can draw it outside the page. */
+export function Informe({
   a, r, hoy, tier, setTier, mesesManual, setMesesManual, mesesBorrador, setMesesBorrador,
 }: {
   a: Respuestas
@@ -182,6 +201,8 @@ function Informe({
   const nameId = useId()
   const cab = cabecera(a, r, hoy)
   const land = cab.land
+  const reglas = reglasLand(a, r)
+  const vias = comparacionVias(a)
 
   return (
     <article className={styles.report} aria-labelledby={nameId}>
@@ -192,7 +213,10 @@ function Informe({
           <h2 className={styles.cabName} id={nameId}>{cab.nombre}</h2>
           <p className={styles.cabSub}>{cab.sub}</p>
         </div>
-        <dl className={styles.mets}>
+        <dl
+          className={styles.mets + (cab.metricas.length === 5 ? ' ' + styles.isCinco : '')}
+          style={{ '--mets': cab.metricas.length } as CSSProperties}
+        >
           {cab.metricas.map((m) => (
             <div key={m.k} className={styles.met + (m.hl ? ' ' + styles.isHecho : '')}>
               <dt className={styles.metK}>{m.k}</dt>
@@ -201,9 +225,30 @@ function Informe({
           ))}
         </dl>
         <p className={styles.cabPie}>
-          {TEXTOS.bescheidEn}<b lang="de">{land}</b>{cab.pie}
+          {cab.pieInicio}{TEXTOS.pieEn}<b lang="de">{land}</b>{cab.pieResto}
         </p>
       </header>
+
+      {/* Reglas de <Land> que aplican a mi caso, or the note for a Land without a ficha */}
+      {reglas.tipo === 'ficha' ? (
+        <Celda titulo={reglas.titulo} sub={reglas.sub}>
+          <div className={styles.reglas}>
+            {reglas.reglas.map((x) => (
+              <div key={x.t} className={styles.parFila}>
+                <div>
+                  <p className={styles.pT}>{x.t}</p>
+                  <p className={styles.pD}>{x.d}</p>
+                </div>
+                <span className={styles.tag + ' ' + TONO_MARCA[x.m]}>{x.tag}</span>
+              </div>
+            ))}
+          </div>
+        </Celda>
+      ) : (
+        <p className={styles.caja + ' ' + styles.isAlerta}>
+          <b>{reglas.b}</b> {reglas.t}
+        </p>
+      )}
 
       {/* ¿De dónde sale ese tiempo? */}
       <Celda titulo={TEXTOS.tiempoTitulo} sub={TEXTOS.tiempoSub}>
@@ -224,6 +269,28 @@ function Informe({
         <p className={styles.caja + ' ' + styles.isAlerta}>
           <b>{TEXTOS.alertaB2Titulo}</b>{TEXTOS.alertaB2}
         </p>
+      )}
+
+      {/* ¿Kenntnisprüfung directa o Gutachten? (only while undecided) */}
+      {vias && (
+        <Celda titulo={TEXTOS.viaTitulo} sub={TEXTOS.viaSub}>
+          <div className={styles.vias}>
+            {vias.map((col) => (
+              <div key={col.titulo} className={styles.via}>
+                <p className={styles.pT}>{col.titulo}</p>
+                <dl className={styles.viaFilas}>
+                  {col.filas.map(([k, v]) => (
+                    <div key={k} className={styles.viaFila}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+          <p className={styles.pie}>{TEXTOS.viaPie}</p>
+        </Celda>
       )}
 
       {/* Mis prioridades ahora */}
@@ -278,7 +345,7 @@ function Informe({
                   <span className={styles.fNom}>{f.nombre}</span>{' '}
                   <span className={styles.fSt}>· <span className={styles.tag + ' ' + tono}>{st}</span></span>
                 </p>
-                <p className={styles.pD}>{f.desc}</p>
+                <p className={styles.pD}>{descFase(f, a.bundesland)}</p>
               </div>
             )
           })}
@@ -442,7 +509,7 @@ function Presupuesto({
 
       <div>
         <h4 className={styles.reunir}>{TEXTOS.reunirTitulo}</h4>
-        <p className={styles.sub}>{TEXTOS.reunirSub}</p>
+        <p className={styles.sub}>{p.reunirSub}</p>
       </div>
       <div className={styles.meses + ' ' + styles.noPrint}>
         <label className={styles.mesesLabel} htmlFor={mesesId}>{TEXTOS.mesesSinSueldo}</label>
@@ -481,12 +548,26 @@ function Presupuesto({
             <td>{p.vida.l}</td>
             <td className={styles.numC}>{p.vida.valor}</td>
           </tr>
+          {p.sperr && (
+            <tr>
+              <td>{p.sperr.l}</td>
+              <td className={styles.numC}>{p.sperr.valor}</td>
+            </tr>
+          )}
+          {p.hueco && (
+            <tr>
+              <td>{p.hueco.l}</td>
+              <td className={styles.numC}>{p.hueco.valor}</td>
+            </tr>
+          )}
           <tr className={styles.total}>
             <td>{TEXTOS.capital}{p.total.sinPendientes && <span className={styles.sinPend}>{TEXTOS.sinPendientes}</span>}</td>
             <td className={styles.numC}>{p.total.valor}</td>
           </tr>
         </tbody>
       </table>
+      {p.sumaSperr && <p className={styles.sub}>{p.sumaSperr}</p>}
+      {p.enMiPais && <p className={styles.sub}>{p.enMiPais}</p>}
 
       {p.sueldo ? (
         <div className={styles.caja + ' ' + styles.isHecho}>
@@ -500,7 +581,14 @@ function Presupuesto({
           <p className={styles.cSmall}>{TEXTOS.sueldoPie}</p>
         </div>
       ) : (
-        <p className={styles.caja + ' ' + styles.isOutline}>{TEXTOS.sinBerufserlaubnisCaja}</p>
+        <p className={styles.caja + ' ' + styles.isOutline}>{p.sinSueldo}</p>
+      )}
+
+      {p.huecoCaja && (
+        <div className={styles.caja + ' ' + styles.isAlerta}>
+          <p className={styles.cT}>{p.huecoCaja.titulo}</p>
+          <p>{p.huecoCaja.texto}</p>
+        </div>
       )}
 
       {p.pendientes && (
@@ -520,10 +608,16 @@ function Presupuesto({
   )
 }
 
+/** A budget line: its name, its tags ("estimado", "falta comprobar") and
+    its euros, or "a confirmar" on Alerta */
 function FilaTabla({ f }: { f: FilaPresupuesto }) {
   return (
     <tr>
-      <td>{f.l}{f.estimado && <>{' '}<span className={styles.tag + ' ' + styles.isOutline}>{TEXTOS.estimado}</span></>}</td>
+      <td>
+        {f.l}
+        {f.estimado && <>{' '}<span className={styles.tag + ' ' + styles.isOutline}>{TEXTOS.estimado}</span></>}
+        {f.revisar && <>{' '}<span className={styles.tag + ' ' + styles.isOutline}>{TEXTOS.faltaComprobar}</span></>}
+      </td>
       <td className={styles.numC}>
         {f.pendiente ? <span className={styles.tag + ' ' + styles.isAlerta}>{f.valor}</span> : f.valor}
       </td>
