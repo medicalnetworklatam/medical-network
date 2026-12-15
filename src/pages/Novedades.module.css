@@ -600,6 +600,10 @@
   line-height: 1;
 }
 .pdf-card-img {
+  /* out of the flow, so a tall (portrait A4) picture can't stretch the
+     square: it only fills it */
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
