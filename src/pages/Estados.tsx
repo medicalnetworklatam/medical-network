@@ -16,6 +16,7 @@ import {
 } from '../estados/mapAnimations.ts'
 import { plain, search, type SearchEntry } from '../estados/citySearch.ts'
 import styles from './Estados.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 
 const HINT = 'Toca tu estado en el mapa o busca tu ciudad.'
 const ALREADY_SET =
@@ -482,6 +483,7 @@ export default function Estados() {
           </dialog>
         </main>
 
+        <p className={styles.legal}><ImpressumLink /></p>
       </div>
     </div>
   )

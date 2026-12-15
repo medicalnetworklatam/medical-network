@@ -1381,6 +1381,17 @@
   margin-top: 24px;
   font-size: 13px;
 }
+/* The "Impressum" link under the copyright (16 Dec 2026) */
+.footer-legal { margin-top: 8px; }
+.footer-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--home-cream-72);
+  font-size: 13px;
+  text-decoration: underline;
+}
+.footer-legal a:hover { color: var(--home-cream); }
 
 /* ------------------------------------------------------------------
    Phones (below 768px): the bar at the bottom with the Calendly button.

@@ -536,3 +536,17 @@
   .leader.is-drawing, .dot.is-new, .label.is-new,
   .leader.is-undrawing, .dot.is-leaving, .label.is-leaving { animation: none; stroke-dasharray: none; }
 }
+
+/* The small "Impressum" link at the page's end (16 Dec 2026) */
+.legal {
+  margin: 0;
+  padding: 8px var(--gutter) 24px;
+}
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font-size: 13px;
+}
+.legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

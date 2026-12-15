@@ -284,3 +284,14 @@
 @media (prefers-reduced-motion: reduce) {
   .submit { transition: none; }
 }
+
+/* The small "Impressum" link at the end of the light cell (16 Dec 2026) */
+.legal { margin: 0; }
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font-size: 13px;
+}
+.legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

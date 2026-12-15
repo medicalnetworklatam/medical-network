@@ -1234,3 +1234,21 @@ legend.label { margin-bottom: 8px; padding: 0; }
   .message-btn,
   .small-btn { transition: none; }
 }
+
+/* The small "Impressum" link at the end of every admin page (16 Dec 2026) */
+.legal {
+  margin: 0;
+  padding: 8px var(--gutter-base) 16px;
+}
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+  font-size: 13px;
+}
+.legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* never on paper (the diagnostic's "Guardar PDF" prints only its report) */
+@media print {
+  .legal { display: none; }
+}

@@ -26,6 +26,7 @@ import streak from '../assets/home-streak.webp'
 import portraitGlow from '../assets/home-portrait-glow.webp'
 import grain from '../assets/home-grain.webp'
 import styles from './Home.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 
 /* Home page (/), rebuilt on 24 Nov 2026 from Ivan's own landing design
    (DECISIONS.md, "Changes on 24 Nov 2026"; measurements in
@@ -307,6 +308,7 @@ export default function Home() {
             ))}
           </ul>
           <p className={styles.copyright}>{footer.copyright}</p>
+          <p className={styles.footerLegal}><ImpressumLink /></p>
         </div>
       </footer>
 

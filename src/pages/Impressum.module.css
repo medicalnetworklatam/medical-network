@@ -1,0 +1,46 @@
+/* The Impressum page (/impressum), in the home page's look: its tokens
+   (--home-…) come from the class usePageChrome puts on <body>. */
+.header {
+  background: var(--home-teal);
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--home-cream);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover { text-decoration: underline; }
+
+.main {
+  max-width: 720px;
+  padding-block: 56px 96px;
+}
+.title {
+  margin: 0 0 32px;
+  font-size: clamp(36px, 8vw, 56px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+}
+.block {
+  font-size: 17px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.block + .block { margin-top: 20px; }
+.block a {
+  display: inline-block;
+  min-height: 44px;
+  padding-block: 10px;
+  margin-block: -10px;
+  color: var(--home-mint);
+}

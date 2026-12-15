@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import SessionButton from './SessionButton.tsx'
 import styles from './Admin.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 
 /** Where the page's one back link goes, and its words. `arrow: false`:
     not a way back but a plain link (the admin home's "Mi perfil") */
@@ -80,6 +81,7 @@ export default function AdminLayout({
         <div className={styles.body + bodyClass}>
           {children}
         </div>
+        <p className={styles.legal}><ImpressumLink /></p>
       </main>
     </div>
   )
