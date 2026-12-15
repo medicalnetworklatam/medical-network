@@ -38,6 +38,15 @@ From the package the owner's Claude sent on 15 Dec 2026 (kept in the Claude proj
 - **The closer has no account on the site** (Ivan, 15 Dec 2026). A closer joins the owner's sales calls since December 2026; he gets no login, so `/admin/diagnostico` stays for the admins only (Ivan and the owner).
 - **Rheinland-Pfalz's months to the Bescheid stay 3 to 8,** as in the diagnostic. The package's fee table says 10 to 18, which contradicts his own table of 12 Dec 2026.
 
+## Changes on 15 Dec 2026 (late night): PDFs in an open post as small cards
+
+Ivan's request (15 Dec 2026), after adding PDFs to five news posts: in an open post, a PDF showed only as a thin row.
+
+- **Each PDF in an open post is a small card:** about 220 px wide, a square picture of the top of its first page, the file name and "Descargar". This replaces the ruled row "PDF | name | Abrir PDF" (18 Nov 2026) on that page.
+- **Rounded corners on these cards only** (Ivan): an exception to the client pages' square corners. It doesn't bring back the rejected "rounded white cards" style anywhere else.
+- **Proposed by Claude:** clicking the picture or the name opens the PDF in a new tab; "Descargar" saves it.
+- No database change: the previews exist since migration 12. Photos, videos and the mosaic in the list don't change.
+
 ## Changes on 15 Dec 2026 (night): the demo account stays, the demo content goes, welcome messages in the chats
 
 Ivan's decision (15 Dec 2026). It replaces "kept until launch" and the cleanup list of 22 Nov 2026.

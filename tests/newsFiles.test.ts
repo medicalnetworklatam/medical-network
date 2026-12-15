@@ -21,6 +21,7 @@ import {
   altText, bucketOf, filePath, filesCount, filesSummary, fileTypeError, fileTypeOf, fitSize, looksLikePdf, moveItem,
   nextSortOrder, orderChanges, previewTiles, shortName, sortAttachments, storageErrorMessage, storageRemovals, thumbPath,
   thumbSize, tilePictures, typeOf, needsPreview, videoLabel,
+  downloadUrl, fileRuns,
   ACCEPT, HEIC, MAX_NAME, MAX_VIDEO_BYTES, THUMB_SIDE, WRONG_TYPE,
 } from '../src/lib/newsFiles.ts'
 import { NO_CONNECTION } from '../src/lib/dataErrors.ts'
@@ -280,6 +281,32 @@ check('too big photo (with its kind)', storageErrorMessage({ status: 413 }, 'ima
 check('not allowed', storageErrorMessage({ status: 400, statusCode: '403' }).startsWith('No se permitió.'), true)
 check('no connection', storageErrorMessage({ name: 'StorageUnknownError' }), NO_CONNECTION)
 check('anything else', storageErrorMessage({ status: 500 }), 'Algo salió mal. Inténtalo de nuevo en unos minutos.')
+
+/* ---------- The full post's PDF cards (15 Dec 2026, late night) ---------- */
+const signed = 'https://x.supabase.co/storage/v1/object/sign/news-files/p/a.pdf?token=abc.def-ghi_jkl'
+check('download: plain name', downloadUrl(signed, 'guia.pdf'), signed + '&download=guia.pdf')
+check('download: spaces, accents and ü', downloadUrl(signed, 'Guía Approbation Thüringen.pdf'),
+  signed + '&download=Gu%C3%ADa%20Approbation%20Th%C3%BCringen.pdf')
+check('download: "&", "#", "+" and "="', downloadUrl(signed, 'A&B #2 + c=d.pdf'),
+  signed + '&download=A%26B%20%232%20%2B%20c%3Dd.pdf')
+check('download: decodes back to the real name',
+  new URL(downloadUrl(signed, 'Ärztekammer & Co #1 (ñ).pdf')).searchParams.get('download'), 'Ärztekammer & Co #1 (ñ).pdf')
+check('download: the token is kept', new URL(downloadUrl(signed, 'x y.pdf')).searchParams.get('token'), 'abc.def-ghi_jkl')
+check('download: an old download parameter is replaced', downloadUrl(signed + '&download=', 'b.pdf'), signed + '&download=b.pdf')
+check('download: a link without "?"', downloadUrl('https://x/y.pdf', 'b.pdf'), 'https://x/y.pdf?download=b.pdf')
+check('download: a "#" part is dropped', downloadUrl(signed + '#page=2', 'b.pdf'), signed + '&download=b.pdf')
+
+const f = (id: string, kind: 'image' | 'pdf' | 'video') => ({ id, kind })
+check('runs: nothing', fileRuns([]), [])
+check('runs: one PDF', fileRuns([f('a', 'pdf')]), [{ kind: 'pdfs', files: [f('a', 'pdf')] }])
+check('runs: three PDFs share one row', fileRuns([f('a', 'pdf'), f('b', 'pdf'), f('c', 'pdf')]),
+  [{ kind: 'pdfs', files: [f('a', 'pdf'), f('b', 'pdf'), f('c', 'pdf')] }])
+check('runs: a photo, then a PDF', fileRuns([f('a', 'image'), f('b', 'pdf')]),
+  [{ kind: 'one', file: f('a', 'image') }, { kind: 'pdfs', files: [f('b', 'pdf')] }])
+check('runs: the order is kept, only neighbours share a row',
+  fileRuns([f('a', 'pdf'), f('b', 'pdf'), f('c', 'video'), f('d', 'pdf'), f('e', 'image'), f('g', 'image')]),
+  [{ kind: 'pdfs', files: [f('a', 'pdf'), f('b', 'pdf')] }, { kind: 'one', file: f('c', 'video') },
+    { kind: 'pdfs', files: [f('d', 'pdf')] }, { kind: 'one', file: f('e', 'image') }, { kind: 'one', file: f('g', 'image') }])
 
 /* =========================================================================== */
 
