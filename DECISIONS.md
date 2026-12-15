@@ -15,6 +15,14 @@ Last updated: 15 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 15 Dec 2026 (late night, last): the tab icon
+
+Ivan's choice (15 Dec 2026), from several drawings by Claude.
+
+- **The tab icon is an M drawn as one path that ends in a small green dot:** the M of Medical Network, and the route that ends in the Approbation. Home page colours: teal #113B40, cream #F6F0DF, mint #33DB95.
+- **The same icon on every page,** client and admin pages too, and on the iPhone and iPad home screen.
+- It is a tab icon, not a company logo. It wasn't checked against registered trademarks; do that before using it as a logo.
+
 ## Changes on 15 Dec 2026: the Niedersachsen and Berlin checklists, the owner's new diagnostic
 
 From the package the owner's Claude sent on 15 Dec 2026 (kept in the Claude project, `cousin-tools/`).
