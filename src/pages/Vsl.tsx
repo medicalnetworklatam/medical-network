@@ -24,6 +24,7 @@ import faseEjecucion from '../assets/home-fase-ejecucion.webp'
 import streak from '../assets/home-streak.webp'
 import grain from '../assets/home-grain.webp'
 import styles from './Home.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 import own from './Vsl.module.css'
 
 /* The draft video sales page (/video; DECISIONS.md, "Changes on 11 Dec
@@ -333,6 +334,7 @@ export default function Vsl() {
       <footer className={styles.footer}>
         <div className={styles.container}>
           <p className={own.copyright}>{footer.copyright}</p>
+          <p className={styles.footerLegal}><ImpressumLink /></p>
         </div>
       </footer>
 

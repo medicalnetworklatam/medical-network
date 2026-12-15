@@ -9,6 +9,7 @@ import { newsPath, type ExpedienteNews } from '../lib/expediente.ts'
 import { loadNews, NewsContext, saveSeen } from '../lib/expedienteNews.ts'
 import { MAP_SHAPES } from '../estados/mapShapes.ts'
 import styles from './AreaLayout.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 
 /** Which page is open, so the column can mark it */
 export type AreaPage = 'novedades' | 'expediente' | 'documentos' | 'curriculum' | 'chat' | 'calendario' | 'contacto'
@@ -134,6 +135,9 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
           <div className={styles.session}>
             <SessionButton />
           </div>
+
+          {/* Last and small: the Impressum (16 Dec 2026) */}
+          <ImpressumLink className={styles.legal} />
         </div>
       </nav>
 

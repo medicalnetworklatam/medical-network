@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import styles from './Auth.module.css'
+import ImpressumLink from './ImpressumLink.tsx'
 
 /** The frame of the login screens, /perfil and the "Tu cuenta" screens, in
     the new look: a dark cell with the header and the title, and a light cell
@@ -38,6 +39,7 @@ export default function AuthLayout({ title, headerAction, children }: {
         </div>
         <div className={styles.card}>
           {children}
+          <p className={styles.legal}><ImpressumLink /></p>
         </div>
       </main>
     </div>

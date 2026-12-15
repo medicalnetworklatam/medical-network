@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 15 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 16 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -14,6 +14,16 @@ Last updated: 15 Dec 2026. This is the source of truth for the project. When a d
   - about 25 accounts in the first 12 months
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
+
+## Changes on 16 Dec 2026: the old website's legal texts, one plan only
+
+The owner's answers, relayed by Ivan (16 Dec 2026), about the legal texts on the old website (medicalnetworklatam.com).
+
+- **Only one plan is sold:** Ruta Approbation. "Bronze" and "Silber" are no longer sold.
+- **After the call, the client buys on a payment page.**
+- **The old AGB were written by a lawyer,** but for Bronze and Silber. They are not copied to the new site; the new AGB come from the law firm.
+- **The owner's IT-Recht Kanzlei subscription is active.** The old Datenschutzerklärung comes from there, so the new one can be made there too. It must describe the new platform; the old one is not copied.
+- **The Impressum is published now** (Ivan, 16 Dec 2026), word for word from the old site, at /impressum, linked from every page. The owner confirmed his full legal name and that the Postflex address contract is active. An exception to "no Impressum/Datenschutz links until the law firm's texts exist" (24 Nov 2026); the other texts still wait. Reversible.
 
 ## Changes on 15 Dec 2026 (late night, last): the tab icon
 
