@@ -39,7 +39,7 @@ export default function AuthLayout({ title, headerAction, children }: {
         </div>
         <div className={styles.card}>
           {children}
-          <p className={styles.legal}><ImpressumLink /></p>
+          <ImpressumLink wrapClassName={styles.legal} />
         </div>
       </main>
     </div>

@@ -24,6 +24,8 @@ The owner's answers, relayed by Ivan (16 Dec 2026), about the legal texts on the
 - **The old AGB were written by a lawyer,** but for Bronze and Silber. They are not copied to the new site; the new AGB come from the law firm.
 - **The owner's IT-Recht Kanzlei subscription is active.** The old Datenschutzerklärung comes from there, so the new one can be made there too. It must describe the new platform; the old one is not copied.
 - **The Impressum is published now** (Ivan, 16 Dec 2026), word for word from the old site, at /impressum, linked from every page. The owner confirmed his full legal name and that the Postflex address contract is active. An exception to "no Impressum/Datenschutz links until the law firm's texts exist" (24 Nov 2026); the other texts still wait. Reversible.
+- **Admins never see legal links** (Ivan, 16 Dec 2026, later). Someone logged in as an admin sees no link to the Impressum, and none to the Datenschutzerklärung, AGB or Widerrufsbelehrung once those exist, on any page: the admin pages, `/perfil`, and the home page and `/video` too. This replaces "linked from every page" for admins. The page `/impressum` itself stays public. Reversible.
+- **Clients find the legal links in Contacto** (Ivan, 16 Dec 2026, later), in a block "Información legal", instead of on every page. On phones the link also stays inside the opened "Menú", so it is at most two taps away. `/perfil` and `/estados` keep it, because they have no column. Logged-out pages don't change. Later legal texts join the same block; the Datenschutzerklärung is also linked where clients enter data, and the AGB and Widerrufsbelehrung where they buy. To be confirmed by the law firm. Reversible.
 
 ## Changes on 15 Dec 2026 (late night, last): the tab icon
 

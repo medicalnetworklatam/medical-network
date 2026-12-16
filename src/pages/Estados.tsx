@@ -483,7 +483,7 @@ export default function Estados() {
           </dialog>
         </main>
 
-        <p className={styles.legal}><ImpressumLink /></p>
+        <ImpressumLink wrapClassName={styles.legal} />
       </div>
     </div>
   )

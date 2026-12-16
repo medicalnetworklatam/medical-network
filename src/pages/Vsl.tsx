@@ -334,7 +334,7 @@ export default function Vsl() {
       <footer className={styles.footer}>
         <div className={styles.container}>
           <p className={own.copyright}>{footer.copyright}</p>
-          <p className={styles.footerLegal}><ImpressumLink /></p>
+          <ImpressumLink wrapClassName={styles.footerLegal} />
         </div>
       </footer>
 
