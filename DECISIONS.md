@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 16 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 17 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -15,12 +15,27 @@ Last updated: 16 Dec 2026. This is the source of truth for the project. When a d
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
 
+## Changes on 16 Dec 2026 (night): only the workshop is sold on the platform
+
+Ivan's decisions (16 and 17 Dec 2026), after a call with the owner.
+
+- **From now on, the only thing sold on the platform is the workshop.** Ruta Approbation (3.500 €) isn't sold there for now, perhaps never again. This replaces "Only one plan is sold: Ruta Approbation" and, for the platform, "After the call, the client buys on a payment page". Reversible.
+- **Ruta Approbation is still sold privately,** never by a checkout on the platform. The order: the video and the free call sell the workshop; the workshop sells Ruta Approbation.
+- **The home page stays as it is,** with the 3.500 € price and the call button.
+- **`/video` will probably be deleted,** because the workshop's page is in systeme.io. Not deleted yet: don't delete it without Ivan's word.
+- **The workshop:** 17 Jan 2027, live on Zoom (hour still missing), places unlimited. Price: 37 €, a launch price, then 50 €. Proposed by Claude: 37 € until 13 Jan 2027, 23:59 German time, and really 50 € from 14 Jan. The owner takes care of VAT and the legal texts.
+- **The workshop's pages and checkout are in systeme.io,** not in this repository. The rule of 11 Dec 2026 applies there too: no limited places that aren't true.
+- **The sales page is one page with the order form next to the text** (17 Dec 2026), modelled on a page from the owner's course, without its crossed-out prices, unconfirmed bonuses and "no refunds" line. Reversible.
+- **The owner makes the video himself; Ivan sets up Panda Video** (17 Dec 2026) and puts it on the systeme.io page. This website doesn't load it, so `_headers` doesn't change.
+- **The launch messages follow the email sequence Ivan shared** (17 Dec 2026): warm people up first, then sell for a few days with a real price rise and a real closing. Without surprise coupons, 20-minute bonuses, invented scarcity or income promises. The exact dates are still open. Reversible.
+- **The client area doesn't change:** existing and invited clients keep their accounts.
+
 ## Changes on 16 Dec 2026: the old website's legal texts, one plan only
 
 The owner's answers, relayed by Ivan (16 Dec 2026), about the legal texts on the old website (medicalnetworklatam.com).
 
-- **Only one plan is sold:** Ruta Approbation. "Bronze" and "Silber" are no longer sold.
-- **After the call, the client buys on a payment page.**
+- **Only one plan is sold:** Ruta Approbation. "Bronze" and "Silber" are no longer sold. (Replaced the same night for the platform: only the workshop is sold there; see the section above.)
+- **After the call, the client buys on a payment page.** (Not on the platform for now; see the section above.)
 - **The old AGB were written by a lawyer,** but for Bronze and Silber. They are not copied to the new site; the new AGB come from the law firm.
 - **The owner's IT-Recht Kanzlei subscription is active.** The old Datenschutzerklärung comes from there, so the new one can be made there too. It must describe the new platform; the old one is not copied.
 - **The Impressum is published now** (Ivan, 16 Dec 2026), word for word from the old site, at /impressum, linked from every page. The owner confirmed his full legal name and that the Postflex address contract is active. An exception to "no Impressum/Datenschutz links until the law firm's texts exist" (24 Nov 2026); the other texts still wait. Reversible.
