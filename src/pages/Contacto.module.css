@@ -5,7 +5,8 @@
    src/styles/redesign.css (never a hard-coded colour).
 
    Wide (iPad, desktop):  title | intro line | WhatsApp | Correo side by
-                          side | the website-problems line.
+                          side | the website-problems line | Información
+                          legal.
    Narrow (phone, or little room beside the dark column): the same
                           cells, one above the other.
    Everything fits on one screen (design-hero/DESIGN-RULES.md, rule 2).
@@ -123,6 +124,41 @@
 
 .email-link:focus-visible,
 .web-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* "Información legal" (16 Dec 2026, later): last and quiet, a ruled cell
+   with a small label and one short line per legal text */
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(18px, 2vw, 28px) var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  color: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.legal-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 44px tall to tap */
+.legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+}
+.legal-link:hover { color: var(--accent); }
+.legal-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

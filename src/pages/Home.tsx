@@ -308,7 +308,7 @@ export default function Home() {
             ))}
           </ul>
           <p className={styles.copyright}>{footer.copyright}</p>
-          <p className={styles.footerLegal}><ImpressumLink /></p>
+          <ImpressumLink wrapClassName={styles.footerLegal} />
         </div>
       </footer>
 

@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react'
 import AreaLayout from './AreaLayout.tsx'
 import { usePageTitle } from '../lib/usePageTitle.ts'
 import { contact } from '../content/contact.ts'
+import { useShowLegalLinks } from '../lib/useShowLegalLinks.ts'
+import ImpressumLink from './ImpressumLink.tsx'
 import board from './Comunidad.module.css'
 import styles from './Contacto.module.css'
 
@@ -9,7 +11,12 @@ import styles from './Contacto.module.css'
     problems with the website. Open to every logged-in user (free accounts
     and clients without a Bundesland too). The values live in
     src/content/contact.ts; an empty value hides its row. No form, nothing
-    is stored. */
+    is stored.
+
+    Last, a quiet block "Información legal" (DECISIONS.md, 16 Dec 2026,
+    later): where clients find the legal links, shown even when every
+    contact value is empty. A list, so each later legal text is one more
+    line. */
 export default function Contacto() {
   usePageTitle('Contacto · Medical Network')
 
@@ -19,6 +26,7 @@ export default function Contacto() {
   const contactEmail = contact.contactEmail.trim()
   const webEmail = contact.webEmail.trim()
   const hasAny = whatsappDigits !== '' || contactEmail !== '' || webEmail !== ''
+  const showLegal = useShowLegalLinks()
 
   /* The title's size comes from its length ("contacto." = 9), set from
      code (React's style prop): the site's CSP blocks style="..." attributes */
@@ -75,6 +83,15 @@ export default function Contacto() {
           </>
         ) : (
           <p className={board.message}>Pronto publicaremos nuestros datos de contacto.</p>
+        )}
+
+        {showLegal && (
+          <section className={styles.legal} aria-labelledby="contacto-legal">
+            <h2 className={board.label} id="contacto-legal">Información legal</h2>
+            <ul className={styles.legalList}>
+              <li><ImpressumLink className={styles.legalLink} /></li>
+            </ul>
+          </section>
         )}
       </main>
     </AreaLayout>

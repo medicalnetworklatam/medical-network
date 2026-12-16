@@ -136,7 +136,9 @@ export default function AreaLayout({ current, children }: { current: AreaPage; c
             <SessionButton />
           </div>
 
-          {/* Last and small: the Impressum (16 Dec 2026) */}
+          {/* Last and small: the Impressum (16 Dec 2026). Phones only, inside
+              the opened "Menú"; on larger screens clients find it in
+              Contacto (DECISIONS.md, 16 Dec 2026, later) */}
           <ImpressumLink className={styles.legal} />
         </div>
       </nav>

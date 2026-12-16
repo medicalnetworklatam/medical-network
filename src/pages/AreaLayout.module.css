@@ -170,9 +170,11 @@
   padding: 10px calc(var(--pad) - 14px);
 }
 
-/* The small "Impressum" link, last in the column (16 Dec 2026) */
+/* The small "Impressum" link (16 Dec 2026): only on phones, last inside
+   the opened "Menú"; on larger screens it is in Contacto (16 Dec 2026,
+   later) */
 .legal {
-  display: flex;
+  display: none;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--pad) 12px;
@@ -238,7 +240,10 @@
 
   .row { padding-inline: var(--gutter); }
   .session { padding: 8px calc(var(--gutter) - 12px); }
-  .legal { padding-inline: var(--gutter); }
+  .legal {
+    display: flex;
+    padding-inline: var(--gutter);
+  }
 
   /* room at the bottom, so the chat link never covers the page's end */
   .content.has-fab { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
