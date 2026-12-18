@@ -1,6 +1,6 @@
 # MNL client area: decisions log
 
-Last updated: 17 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
+Last updated: 18 Dec 2026. This is the source of truth for the project. When a decision changes, update this file in the Claude project knowledge and in the code repository.
 
 ## Context
 
@@ -14,6 +14,20 @@ Last updated: 17 Dec 2026. This is the source of truth for the project. When a d
   - about 25 accounts in the first 12 months
   - Spanish only, web only
 - **Admins:** Ivan and his cousin.
+
+## Changes on 18 Dec 2026: the call with the owner (Stripe, IONOS, Supabase Pro)
+
+Done on a call with the owner (17 Dec 2026, evening), relayed by Ivan on 18 Dec 2026.
+
+- **Stripe is connected in systeme.io** with the owner's existing Stripe account. Checked by Claude (18 Dec 2026): card, Klarna, Google Pay and Apple Pay are offered for EUR. The 37 € price can now be created.
+- **systeme.io's three CNAME records are at IONOS** (`si20053268`, `systemeio1._domainkey`, `systemeio2._domainkey`). Checked live by Claude (18 Dec 2026); the MX records are unchanged. **systeme.io's DMARC TXT record was not added:** `_dmarc` already exists at IONOS (it points to IONOS's own `v=DMARC1; p=none;`), and a domain must have only one. If systeme.io refuses to authenticate without it, the existing record has to be swapped carefully, never duplicated.
+- **Supabase is on the Pro plan** ($25 a month, Spend Cap on). The steps planned for that day follow: leaked password protection, the redirect list, old previews, and the higher video limit (which needs a migration for `news-videos`).
+- **The owner approved the workshop's one-page sales page** (https://c67d-web.systeme.io/bbe65b5a).
+- **Nobody asks the owner for the workshop's details** (Ivan, 18 Dec 2026): the hour, the Zoom link, the name, recording and Kit, the launch dates and the video come when he is ready. Until then the page keeps its proposed dates (37 € until 13 Jan, 50 € from 14 Jan); they are only a promise once announced.
+- **The owner is contacting 2 clients** to test the platform (the friendly-client test, instead of 3 to 5).
+- **The November workshop's Stripe link stays open** (owner's decision).
+- **The remaining legal texts are Ivan's research for now** (Ivan, 18 Dec 2026), starting with what IONOS offers. Pending. This differs from 15 and 16 Dec 2026 ("legal work goes to a law firm"; the owner's IT-Recht Kanzlei subscription is active and can make the new Datenschutzerklärung): to settle which one applies.
+- **WhatsApp Community and how many people the owner reaches:** not needed for the build (Ivan).
 
 ## Changes on 16 Dec 2026 (night): only the workshop is sold on the platform
 
